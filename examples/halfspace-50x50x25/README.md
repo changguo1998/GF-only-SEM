@@ -12,7 +12,7 @@
 
 比较窗随距离取3.5/4.5/5.5/6.5/7.3 s，预计比最早PML返回早0.5–2.3 s，可覆盖
 2–14 km的P/S主体波。当前Lamb比较使用48点Gauss-Legendre、1600段，并独立细化
-参考时间网格；下述早期报告使用的24点/800段/50 ms设置已作为历史对照保留。
+参考时间网格。
 
 ### 参考时间网格与通过条件
 
@@ -30,14 +30,7 @@ python compare_grid.py --reference-initial-refinement 64 \
 该修复目前接入本算例比较入口；其他算例直接调用`examples/halfspace/reference.py`
 旧CLI的流程尚未迁移。SEM时间步长、输出间隔和求解器没有改变。
 
-2026-09-29 Debug CUDA全流程结果：2/5/8/11/14 km地表点的corr分别为
-0.994963/0.995433/0.999008/0.999431/0.999345，scale为1.003104–1.054427，
-拟合L2最大0.100242，五点均通过门限。比较窗均早于最早PML返回，并覆盖P/S主体波。
-
-严格地表源z方向对照显示，14 km拟合L2从N=4、16.67 ms时的0.430252，降至N=4、10 ms
-时的0.414918，再降至N=5、10 ms时的0.412111。当前测试中步长细化的影响大于谱阶提升；
-匹配步长后谱阶提升仅带来小幅改善。详见
-[`docs/test-reports/15-large-halfspace.md`](../../docs/test-reports/15-large-halfspace.md)。
+[埋深扫描、参考解收敛与验证边界](../../docs/test-reports/05-large-domain/halfspace.md)
 
 ## 纯 C++ 预处理
 
@@ -61,7 +54,6 @@ GF_SOURCE_DEPTH_M=1 "$PWD/../../bin-cpp-halfspace/gf_preprocess" run model.h5 \
 `config.py` 和 C++ 配置均读取 `GF_SOURCE_DEPTH_M`（默认1000 m）。若接着运行 `run.sh`
 的正演、后处理和 Lamb 对比，应保持相同的环境变量，并用 `GF_REUSE_PREPROCESSED=1`
 保留 C++ 生成的预处理结果。
-同深度的1 m/1 km对照结果见测试报告。
 
 严格地表源设置 `GF_SOURCE_DEPTH_M=-1`：C++用负值选择自由表面定位，Python对应
 `source_z_m=None`，写入的实际源深度为0 m；不要将负值解释为模型外的点力。
@@ -94,10 +86,7 @@ python examples/halfspace-50x50x25/compare_sem_depths.py --depths 1 10 50 100 20
 原始相对L2以严格地表SEM波形范数为分母，不校正幅度或到时；scale表示埋深源相对
 地表源的最佳拟合幅度。源深度变化引起的差异不能直接解释为求解器误差。
 
-1 m源在收敛参考下，2/5/8/11/14 km拟合L2为1.16%/2.31%/3.50%/4.33%/5.76%，
-五点全部通过。对应参考内部步长为0.09765625 ms，SEM输出仍为50 ms。
-最新地表源复核后，本地工作目录的预处理数据属于严格地表档，复用需设置
-`GF_SOURCE_DEPTH_M=-1`；默认1 km必须重新预处理。1 m档保留在`depth_sweep/depth_0001m/`。
+复用前需确认分块与源深一致。若本地没有对应产物，请先按该埋深重新预处理、正演和后处理。
 
 完成上述C++编译后，可运行五档埋深扫描（500/200/100/50/10 m）：
 
@@ -111,10 +100,6 @@ python examples/halfspace-50x50x25/run_depth_sweep.py
 与其他运行并发执行；若修改测试参数，应先另行归档旧结果，避免复用旧档位。
 命令包装工具的超时需足够长（本次设置12小时）。扫描结束后工作目录的预处理数据
 属于最后的10 m档，复用时需设置`GF_SOURCE_DEPTH_M=10`，默认1 km需重新预处理。
-
-旧50 ms参考扫描中，1000–50 m五个距离均通过，10/1 m仅14 km未通过。2026-10-09
-复用tile细化参考解时间采样后，500–10 m的25点全部通过，随后1 m补跑五点也通过。完整指标、
-曲线和结论边界见[测试报告](../../docs/test-reports/15-large-halfspace.md)。
 
 ## 参考解收敛诊断
 

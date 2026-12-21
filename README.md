@@ -152,7 +152,7 @@ frequency are kept consistent with the source frequency.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest tests -q                 # Python (268 pass, 1 skip)
+.venv/bin/python -m pytest tests -q
 ctest --test-dir build-debug --output-on-failure    # C++/CUDA (DEBUG build only)
 bash scripts/run_all_examples.sh                    # Three complementary pipelines
 ```
@@ -160,8 +160,8 @@ bash scripts/run_all_examples.sh                    # Three complementary pipeli
 CTest requires a CUDA-capable GPU for CUDA tests and a working two-process MPI runtime for
 exchange tests; tests are not skipped automatically when the runtime is unavailable.
 
-完整清单、参数组合、判据及“结论—证据”对应关系见
-[`docs/testing.md`](docs/testing.md)。
+[测试指南](docs/testing.md)列出参数组合和验收门限。验证结果见
+[专题报告索引](docs/test-reports/README.md)。
 
 ## Documentation
 

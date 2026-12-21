@@ -13,9 +13,7 @@ preprocessor materialized into config.h5 / model.h5:
                 fullspace model is homogeneous)            ==  model.h5:/field/element/*
   * stride:     solver_dt * snapshot_stride == output_dt_s (exact-divisibility)
 
-This catches the class of bug documented in VERIFICATION.md ("C++ STF
-parameter mismatch"): Python config changes that were not propagated to
-the compiled user config, which silently diverge.
+This check detects Python configuration changes missing from the compiled user configuration.
 
 Usage:
     python3 check_sem_consistency.py <case_dir>

@@ -33,11 +33,7 @@ bash examples/finite-q-propagation/run.sh cpu
 bash examples/finite-q-propagation/run.sh cuda
 ```
 
-Acceptance limits are 12% relative amplitude error and 0.11 rad phase error. A 2026-09-24
-current-code rerun gives CPU/CUDA metrics identical at the reported precision: maximum
-amplitude error 6.25% and maximum phase error 0.0084 rad, so all points pass. The former
-20×12×12 model failed because its 5-element PML on each side left only a 2 km transverse
-physical section. See `docs/test-reports/05-finite-q.md`.
+[有限 Q 的理论依据与结果](../docs/test-reports/03-viscoelastic/attenuation.md)
 
 ## Half-Space
 
@@ -98,15 +94,7 @@ python examples/halfspace/multi_compare.py \
 1. Generates analytic Lamb (Johnson 1974) reference waveform
 1. Compares SEM result with analytic reference (relative L² error, best-fit amplitude scaling)
 
-**22×22×11、1 Hz 验证（2026-09-24）：** 16-rank CPU SLS 弹性极限三个力方向耗时分别为
-56.83/55.94/56.83 秒。4-rank MPI Debug 后处理在共享 60 GiB 限制内用时 75.0 秒。
-与 Lamb 解析解相比，0–2 秒位移相关系数为 0.999792，SEM/参考缩放系数为
-1.007655，拟合相对 L² 为 0.020396。
-
-10 个固定地表点覆盖 0.5–1.5 km 距离及正负 x/y、对角方向。0–2 秒主波
-平均相关系数为 0.9999，平均拟合相对 L² 为 0.0171；0–5 秒平均相关系数为
-0.9992、平均拟合相对 L² 为 0.0320。1 Hz 长波降低了该网格上的离散误差；最远
-1.5 km 点的全时段误差仍较高，主要反映晚期有限边界/PML 返回。
+[均匀半空间验证](../docs/test-reports/02-elastic/halfspace.md)
 
 **Output layout:**
 
@@ -181,21 +169,7 @@ piecewise functions compatible with the SEM preprocessor. The 22×22×11 mesh us
 one 500 m surface-layer element and ten 450 m lower-layer elements, keeping the
 500 m material interface on an element boundary.
 
-**22×22×11、1 Hz 验证（2026-09-18）：** 震源位于
-`(5278, 5278, 278) m`，比较点与震源水平相距 500 m。由于 CUDA
-设备节点当时不可用，本次使用 16-rank CPU 弹性求解器，三个方向分别
-耗时 55.8/56.0/54.2 秒；4-rank MPI 后处理在共享 60 GiB 限制下耗时
-70.0 秒。
-
-本次同时修复了界面材料判定：500 m 界面坐标的浮点舍入误差曾使同一
-GLL 面上的节点被不一致地分到上、下两层；现用 1 μm 容差确保界面及所有
-表层单元的材料一致。
-
-0–2 秒主波窗全张量相关系数为 0.9914，SEM 最佳拟合缩放系数为
-0.9506，原始/拟合相对 L² 为 0.1409/0.1312。0–5 秒全时段相关系数为
-0.5935，缩放系数为 0.9277，拟合相对 L² 为 0.8049。1 Hz 下软表层 S 波
-波长为 1500 m，当前网格为 3.3 单元/波长；主波精度明显改善，但 2 秒后
-仍由有限边界/PML 回波主导。
+[三种源深的 PyFK 对照](../docs/test-reports/02-elastic/layered.md)
 
 **PyFK environment setup:**
 
@@ -217,18 +191,7 @@ uv pip install --python .venv/bin/python --no-build-isolation pyfk
 bash examples/layer-shallow-source/compare.sh
 ```
 
-震源位于非 PML 单元 253，参考坐标为 `(0.2232, 0.2232, -0.6)`。
-125 个插值权重均非零且权重和为 1.0，浅部非网格点震源加载有效。
-
-**22×22×11、1 Hz 验证（2026-09-18）：** 16-rank CPU 三方向正演耗时
-57.64/54.98/56.39 秒；60 GiB 限制下的 4-rank MPI 后处理耗时 83.9 秒。
-在距震源水平 500 m 的地表点，0–2 秒主波窗的全张量相关系数为 0.9930，
-原始/拟合相对 L² 为 0.1248/0.1182，最佳缩放系数为 0.9611。0–5 秒全时段
-相关系数为 0.5813、拟合相对 L² 为 0.8137；晚期误差仍主要来自有限边界
-与 PML 回波。
-
-完整参数、震源权重和结果见
-[`layer-shallow-source/VERIFICATION.md`](layer-shallow-source/VERIFICATION.md)。
+浅源加载、插值权重与时间窗对照见[层状介质验证](../docs/test-reports/02-elastic/layered.md)。
 
 ## 全 C++ 层状地表震源
 
@@ -295,17 +258,9 @@ bash scripts/run_all_examples.sh                  # run all cases
 `fullspace-cubic` is the GPU vs CPU comparison case: its `compare.sh` runs the
 CUDA solver (skips gracefully with "SKIP: no GPU available" when no GPU is
 present), and `compare_solvers.py` aligns the CUDA and MPI-CPU strain fields
-(rel_l2, Pearson correlation). See `fullspace-cubic/VERIFICATION.md`.
+(rel_l2, Pearson correlation). [后端验证](../docs/test-reports/06-consistency/backend.md)
 
-`meshsize/` is the fixed-receiver resolution study for the compact 18 km
-full-space domain. Its regenerated 18³/20³/22³/24³/28³ results show fitted
-relative L2 = 0.3414–0.3468 with no refinement trend and amplitude scale
-1.013–1.038. See `meshsize/README.md`.
-
-`fullspace-expanded/` is a non-canonical PML-distance and grid-size diagnostic:
-a 28 km homogeneous full space with a 1 Hz source. Its current configuration is
-22³ elements; `fullspace-expanded/VERIFICATION.md` compares 20³, 22³, 24³, 26³,
-and 28³ runs and records accuracy, runtime, memory constraints, and storage use.
+[五网格运行方法](meshsize/README.md)与[扩域研究](../docs/test-reports/04-numerics/grid-convergence.md)用于检查网格和边界影响。
 
 ## Adding a New Example
 

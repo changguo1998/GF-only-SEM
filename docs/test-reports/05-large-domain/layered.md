@@ -11,11 +11,13 @@
 - 震源：1 Hz Ricker，x/y/z 三种力方向，水平坐标 (18.5, 25.5) km；埋深
   0、1、10、100、500、900、1100 m。900 m 与 1100 m 分处界面两侧；未测试恰在
   1 km 界面上的点源。
-- 正演：Debug CUDA，600 步、10 s，50 ms 输出。每档后处理并保留长轴 y=2 的三个
+- 正演：Debug CUDA，600 步、10 s，50 ms 输出。每档后处理长轴 y=2 的三个
   tile（x=1、2、3），检查后清除全域快照。
 - 比较：地表检波点距源 2/5/8/11/14 km；比较窗分别截止于
   3.5/4.5/5.5/6.5/7.3 s。PyFK 对照取 2 km 和 14 km。由于 PyFK 不接受严格位于
   自由表面的点源，0 m SEM 档在 PyFK 中用 1 m 源深近似；SEM 档仍严格为 0 m。
+
+## 运行完整性与耗时
 
 全部 7 档完成预处理、三方向正演和三 tile 后处理。每方向均报告 600 步正常结束；
 21 个 tile 的浮点数据集均通过有限值检查，文件未压缩。
@@ -58,5 +60,5 @@
   网格收敛、CPU/MPI 交叉验证或逐分量误差归因。
 
 完整逐距离指标见
-[layered-50x50x25-source-depth.csv](data/layered-50x50x25-source-depth.csv)，算例与复现
-说明见 [`examples/layered-50x50x25/README.md`](../../examples/layered-50x50x25/README.md)。
+[layered-50x50x25-source-depth.csv](../data/layered-50x50x25-source-depth.csv)，算例与复现
+说明见 [`examples/layered-50x50x25/README.md`](../../../examples/layered-50x50x25/README.md)。

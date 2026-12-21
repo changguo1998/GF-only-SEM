@@ -23,10 +23,6 @@ MPI 后处理和 PyFK 对比。
 
 - CUDA x/y/z 分别为 36.85/36.87/36.84 s，MPI-4 后处理 66.2 s，16 个 tile 全部有限且
   非零。
-- 0–2 s 与 PyFK：相关系数 0.992286、SEM/参考 scale 0.952191、拟合 L2 0.123995。
-- 1/2/5/10 m 理论源深度近似的结果稳定，支持严格地表源实现正确。
+- 记录节点为 88,725 个。地表源与 PyFK 的比较见[层状介质验证](../02-elastic/layered.md)。
 - 当前自动套件中烟雾测试默认跳过，因此发布前若修改 C++ 预处理，应显式设置
   `GF_RUN_CPP_PREPROCESS_SMOKE=1`。
-
-原始记录见
-[`examples/layer-surface-source-cpp/VERIFICATION.md`](../../examples/layer-surface-source-cpp/VERIFICATION.md)。

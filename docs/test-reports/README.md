@@ -1,45 +1,39 @@
-# 测试记录索引
+# 测试结论与证据
 
-本目录按测试目的拆分会话期间完成的验证。每个文件独立记录测试目的、方法、参数选择、
-结论、证据位置和结论边界。`docs/testing.md` 仍是运行入口与推荐测试组合，本目录是结果
-档案。
+本页汇总各专题最近一次有记录的验证，各项运行日期和模型不同。
+运行方法与验收门限见[测试指南](../testing.md)，尚未解决的问题见[验证边界](../design/known-limitations.md)。
 
-## 当前结论总览
+**物理精度**。均匀全空间、自由表面和层状界面的主波均有独立参考解对照。
+40³ 全空间回波前远场的拟合相对 L2 为 1.46%。该结果只覆盖选定的时间窗，
+不能代替网格收敛、边界反射或有限 Q 传播的专项验证。
 
-| 测试组 | 当前状态 | 记录 |
-| --- | --- | --- |
-| 自动化单元与组件测试 | 通过 | [01-automated-tests.md](01-automated-tests.md) |
-| C++ 预处理与地表源全流程 | 通过 | [02-cpp-preprocess.md](02-cpp-preprocess.md) |
-| 半空间 Lamb、Debug/Release | 通过 | [03-halfspace-lamb.md](03-halfspace-lamb.md) |
-| 层状介质与浅源/地表源 | 通过 | [04-layered-pyfk.md](04-layered-pyfk.md) |
-| 有限 Q 本构与传播 | 通过 | [05-finite-q.md](05-finite-q.md) |
-| CPU-MPI/CUDA 一致性 | 通过 | [06-backend-consistency.md](06-backend-consistency.md) |
-| 紧凑全空间网格研究 | 历史数值已记录；旧 Stokes 参考解的误差趋势待复核 | [07-compact-grid-study.md](07-compact-grid-study.md) |
-| 扩域全空间研究 | 历史数值已记录；边界/PML 归因待新参考解复核 | [08-expanded-fullspace.md](08-expanded-fullspace.md) |
-| C-PML 实现、稳定性与厚度 | 实现/稳定性通过；厚度误差已量化 | [09-cpml.md](09-cpml.md) |
-| Restart/Resume | 状态往返通过；缺少连续/恢复波场差分档案 | [10-restart-resume.md](10-restart-resume.md) |
-| Debug/Release record schema | 通过 | [11-record-schema.md](11-record-schema.md) |
-| 后处理数值一致性与性能 | 通过 | [12-postprocess.md](12-postprocess.md) |
-| 阶段性能与容量 | 完成基线测量 | [13-performance-capacity.md](13-performance-capacity.md) |
-| 40³ Debug 扩域与回波前远场 | 历史旧参考指标已复测，原报告保留作对照 | [14-fullspace-40cube.md](14-fullspace-40cube.md) |
-| 50×50×25大型半空间远场 | 参考修复后500–1 m的30点通过；地表与1 m SEM原始L2差异0.192%–0.217%，已对比六档埋深 | [15-large-halfspace.md](15-large-halfspace.md) |
-| 50×50×25层状半空间埋深测试 | 七档全流程完成；地表至1 m无突变；与PyFK相关系数0.9847–0.9907 | [16-layered-large-source-depth.md](16-layered-large-source-depth.md) |
-| 全空间参考解时间收敛 | 20³快速组合通过；旧时间处理与新参考解最大差异31.4%，新参考解与SEM平均L2=0.0040 | [17-fullspace-reference-time.md](17-fullspace-reference-time.md) |
-| 40³ 新参考解与历史结果对照 | 回波前拟合L2新/旧为1.465%/19.465%；五网格及扩域仍待复算 | [18-fullspace-40cube-new-reference.md](18-fullspace-40cube-new-reference.md) |
+**工程可靠性**。已验证指定模型的后端一致性、编译模式和并行后处理。
+断点续算尚缺连续运行与恢复运行的波场对照。性能记录用于估算资源需求。
 
-## 历史数据处理规则
+## 从问题查找证据
 
-- 早期后处理曾把位移/速度/加速度错误地按质量归一化，造成约 `1e9` 量级幅值抑制；
-  该阶段的幅值和 L2 无效。
-- Green 张量的源方向/响应分量曾转置；修复前的非对角分量与辐射方向结论无效。
-- 2026-09-17 以前位移、速度、加速度又共用一个计数器，输出被除以 3；旧绝对幅值无效。
-- 旧“scale-fitted L2”以未缩放解析范数归一化，不具尺度不变性；旧值无效。
-- 24³ 全空间早期接收区硬编码并混入 PML 节点；修正前相关系数无效。
-- 有限 Q 传播旧结果使用旧 record schema。2026-09-24 用当前 1 Hz Debug schema 重算
-  20×12×12 模型时，CPU/CUDA 的 1 Hz 振幅误差均为 13.67%；该模型的非 PML 横截面只有
-  2 km。扩至 20×14×14 后两后端最大振幅/相位误差降至 6.25%/0.0084 rad，当前结论为通过。
-- 2026-11-09 的 20³ 验证发现旧全空间 Stokes 时间实现与新参考解在选点最大相差 31.4%；
-  40³ 已使用新参考解复测；五网格及 28 km 扩域的旧指标和误差归因仍待复算。
-- 相关系数对统一幅值缩放不敏感；只有同时报告 `scale` 与相对 L2 才能判断绝对幅值。
+| 编号 | 类别 | 报告 | 状态 | 结论与适用范围 |
+| ---: | --- | --- | --- | --- |
+| 1 | 基础实现 | [自动化回归](01-foundation/automated-tests.md) | 通过 | Python 268 项通过，1 项按配置跳过。CTest 69 项通过 |
+| 2 | 基础实现 | [C++ 预处理](01-foundation/preprocessing.md) | 通过 | 地表源定位正确，三方向输出可供后处理读取 |
+| 3 | 基础实现 | [波场记录](01-foundation/record-schema.md) | 通过 | Debug 四类场覆盖全部本地单元，Release 保存浅层应变 |
+| 4 | 弹性波 | [全空间与 Stokes 解](02-elastic/fullspace.md) | 通过 | 20³ 验证参考时间精度，40³ 通过同批波形对照定位旧参考解误差 |
+| 5 | 弹性波 | [均匀半空间与 Lamb 解](02-elastic/halfspace.md) | 通过 | 10 个地表点的主波平均相关系数为 0.9999 |
+| 6 | 弹性波 | [层状介质与 PyFK](02-elastic/layered.md) | 通过 | 三种源深的主波通过，晚期波形偏差较大 |
+| 7 | 黏弹性 | [SLS 本构与传播](03-viscoelastic/attenuation.md) | 通过 | 弹性极限一致，有限 Q 横向 S 波的振幅与相位均达标 |
+| 8 | 数值精度 | [网格与扩域](04-numerics/grid-convergence.md) | 待复测 | 两组算例尚未统一使用新参考解，暂不能判断收敛趋势 |
+| 9 | 稳定性 | [C-PML](04-numerics/cpml.md) | 通过 | 限制时间步后无发散，厚度扫描仅量化相对差异 |
+| 10 | 大型模型 | [均匀半空间](05-large-domain/halfspace.md) | 通过 | 1–500 m 六档共 30 点达标。严格地表源另做连续性对照 |
+| 11 | 大型模型 | [层状半空间](05-large-domain/layered.md) | 仅作测量 | 七档流程完成，PyFK 对照覆盖两个距离，未设独立波形门限 |
+| 12 | 一致性 | [后端与编译模式](06-consistency/backend.md) | 通过 | 弹性 x 方向 CPU 与 CUDA 一致，半空间两种构建的共同输出逐位一致 |
+| 13 | 一致性 | [串行与并行后处理](06-consistency/postprocess.md) | 通过 | 逐项核对分块数据和属性，验证读取重用 |
+| 14 | 工程能力 | [断点续算](07-engineering/restart.md) | 部分通过 | 状态往返和缺项校验通过，恢复后的完整轨迹未核验 |
+| 15 | 工程能力 | [耗时与容量](07-engineering/performance.md) | 仅作测量 | 实测 40³ 可完成，存储与后处理内存须单独估算 |
 
-除明确标注为“历史”的内容外，本目录只用修复后的数据形成当前结论。
+## 如何解读
+
+1. **通过**表示列明的检查达到判据。**部分通过**表示仍缺部分证据。**未通过**表示已有结果超出判据。
+1. **待复测**表示原有证据不足以支持当前结论。**仅作测量**表示记录观测值，未据此判定精度或性能达标。
+1. 相关系数反映波形相似程度。缩放系数按“SEM ≈ 系数 × 参考解”解释。拟合相对 L2 衡量缩放后的残差，不能单独证明幅值正确。
+1. 对比前核对时间窗、接收点、分量合并方式及归一化分母。不同埋深的 SEM 波形差异不能当作相对理论解的误差。
+1. 旧参考解仅用于同批对照或解释修正原因。共享 CSV 与图件保存在 `data/`，原始计算产物需按算例重新生成。

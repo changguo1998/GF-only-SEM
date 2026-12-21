@@ -25,9 +25,7 @@ all 4 MPI C++/Python variants (halfspace + layer).
 - Exact piecewise-linear SLS memory update inline in the element kernel
 - Independent Qμ/Qκ per GLL node, n_sls = 3 (compile-time)
 - `has_attenuation` flag gates all SLS code paths
-- Propagation-level analytical attenuation/dispersion validation in
-  `examples/finite-q-propagation/`. The current 20×14×14, 1 Hz CPU/CUDA runs have maximum
-  amplitude/phase errors of 6.25%/0.0084 rad and pass (see `test-reports/05-finite-q.md`).
+- 传播级验证见[有限 Q 本构与传播](test-reports/03-viscoelastic/attenuation.md)。
 
 **Preprocess:** `preprocess/attenuation.py`
 

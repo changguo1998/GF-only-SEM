@@ -1,50 +1,11 @@
-# Known Limitations
+# 验证边界
 
-## 1. Full-Space Waveform Shape Error
-
-以下五网格与 28 km 扩域指标使用旧的输出步长 Stokes 参考解，属于历史结果。
-2026-11-09 的 20³、5 s CPU-MPI Debug 算例在 15 个选点发现旧/新参考解最大相差
-31.4%；与新参考解比较，64 个固定点平均相对 L2 为 0.0040、scale 为 1.001。
-40³、8 s 的新参考解复测中，回波前远场五组在同批波形上旧/新拟合 L2 为
-0.194647/0.014649，相关系数由 0.980852 提升到 0.999893；全非 PML 内域新参考
-拟合 L2 为 0.0203。历史约 19% 的回波前误差主要来自旧参考解时间处理，
-剩余误差仍不能据此单独归因于边界/PML、点源表示或数值色散。详见
-[`18-fullspace-40cube-new-reference.md`](../test-reports/18-fullspace-40cube-new-reference.md)。
-
-The five-grid full-space study reports mean component-wise correlation of about 0.83–0.85.
-All five grids were regenerated on 2026-09-20 after the postprocess averaging and fitted-L2
-fixes. From 18³ to 28³ (3.0–4.7 elements per S wavelength), the corrected fitted relative L2
-is flat at 0.3414–0.3468, while the SEM/analytical amplitude scale remains 1.013–1.038. Thus
-neither the waveform residual nor the absolute amplitude improves with compact-domain grid
-refinement.
-
-扩域算例在约 3 单元/S 波长时，旧参考解下源区相关系数为 0.9672、拟合相对 L2 为
-0.0882。历史数据提示边界/C-PML 可能有贡献，但参考解时间误差使主因无法确定；
-应先统一复算，再分析点源表示与数值色散。
-
-## Resolved: Systematic ~3× Amplitude Factor
-
-**Status:** Fixed in postprocess (2026-09-17).
-
-This was not an inherent SEM/GLL discretization effect. The serial and MPI postprocessors
-used one shared `node_count` while independently accumulating displacement, velocity, and
-acceleration. With all three quantities present, the count was incremented three times per
-cell contribution, so each vector field was divided by three.
-
-Each field now owns its accumulator and sample count. A regression test verifies that
-enabling all three fields cannot change any field's average. The full-space analytical
-comparison also rejects best-fit SEM/analytical amplitude scales outside [0.8, 1.2]; the old
-correlation-only gate could not detect uniform amplitude errors.
-
-Historical scales map exactly as follows because the faulty division was exactly three:
-
-| Case | Historical scale | Corrected scale |
-|------|------------------|-----------------|
-| Full-space grids | 0.338–0.346 (SEM/reference) | 1.014–1.038 |
-| Half-space | 2.95 (reference/SEM) | 0.983 |
-| Layer | 2.60 (reference/SEM) | 0.867 |
-
-The historical correlations are unchanged because they are invariant under uniform scaling.
-The historical "scale-fitted shape L2" was not actually scale-invariant and is invalid. The
-regenerated five-grid study gives SEM/reference scale 1.013–1.038 and corrected fitted relative
-L2 0.3414–0.3468 at the 64 fixed receivers.
+| 编号 | 问题 | 现有证据的边界 | 缺少的对照 |
+| ---: | --- | --- | --- |
+| 1 | [全空间误差](../test-reports/02-elastic/fullspace.md) | 同批对照确认旧参考解的时间处理引入误差 | 剩余误差尚未分解为源表示、空间离散与边界影响 |
+| 2 | [网格与扩域](../test-reports/04-numerics/grid-convergence.md) | 单一网格的高相关性无法确定收敛阶 | 使用相同参考解和物理选点复算五网格与扩域 |
+| 3 | [浅源与自由表面](../test-reports/05-large-domain/halfspace.md) | 地表源与 1 m 源的连续性仅说明相近埋深的响应接近 | 严格地表源的谱阶对照及 1 km 基线尚待细化参考解复核 |
+| 4 | [层状模型](../test-reports/05-large-domain/layered.md) | PyFK 的地表源采用 1 m 近似，层界面两侧都有测试 | 尚未测试恰在层界面上的点源 |
+| 5 | [有限 Q](../test-reports/03-viscoelastic/attenuation.md) | 传播级证据限于均匀介质横向 S 波 | 体积衰减的本构验证不能代替传播验证 |
+| 6 | [后端一致性](../test-reports/06-consistency/backend.md) | 弹性点力只直接比较了 x 方向两个时刻 | 不能外推至任意方向、衰减参数或多 GPU |
+| 7 | [断点续算](../test-reports/07-engineering/restart.md) | 已核验状态读写与恢复入口 | 同一模型连续与恢复运行的逐步波场差分尚无记录 |

@@ -41,3 +41,5 @@ are written to `docs/test-reports/data/layered-50x50x25-source-depth.csv`.
 PyFK rejects a point source exactly on the free-surface interface, so its
 reference for the 0 m SEM case uses a 1 m source-depth approximation; the
 direct SEM-to-SEM comparison still uses the exact 0 m source.
+
+七档埋深的测量结果与适用范围见[层状半空间报告](../../docs/test-reports/05-large-domain/layered.md)。

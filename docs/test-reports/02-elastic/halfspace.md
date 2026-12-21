@@ -1,15 +1,12 @@
-# 均匀半空间 Lamb 与 Debug/Release 测试
+# 均匀半空间 Lamb 解析解验证
 
 ## 测试目的
 
-验证自由表面、埋藏点力、三方向 Green 张量、主体波形和绝对幅值；同时确认 Debug 的
-附加记录不会改变 Release 中共同的应变 Green 函数。
+验证自由表面、埋藏点力、三方向格林张量、主体波形和绝对幅值。
 
 ## 测试方法
 
-完整流程为网格生成、预处理、三方向正演、MPI 后处理、Lamb 解析解生成和自动门限检查。
-解析比较使用 0–2 s 主体波窗。另对现存 16 对 Release/Debug tile 的所有共同 dataset
-逐值比较。
+完成预处理、三方向正演与 MPI 后处理后，比较位移张量和 Lamb 解。主体波按[主算例门限](../../testing.md)判定。Debug 与 Release 对照见[后端报告](../06-consistency/backend.md)。
 
 ## 参数选择
 
@@ -25,10 +22,6 @@
   0.020396，三个门限全部通过。
 - 10 点当前结果：0–2 s 平均相关系数 0.9999、平均拟合 L2 0.0171；0–5 s 为
   0.9992/0.0320。最远 1.5 km 点全时段拟合 L2 为 0.0756，仍可观察到晚期边界影响。
-- Release/Debug 的 16 个 tile、112 个共同 dataset、874,508,416 个值逐位一致，
-  最大绝对差为 0；Debug 仅增加位移、速度、加速度张量。
-- 旧 2 Hz 指标已由本次统一 1 Hz 全流程替代；旧 scale≈0.33 或“参考/SEM≈2.95”来自
-  已修复的三倍计数错误，也不再使用。
 
 入口：`bash examples/halfspace/compare.sh`；Debug 使用
 `GF_BIN_DIR=$PWD/bin-debug bash examples/halfspace/compare.sh`。
