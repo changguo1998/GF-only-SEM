@@ -223,6 +223,26 @@ def test_tau_sigma_shape_and_values():
     assert np.allclose(ts[0, 0, 0, 0, :], expected, rtol=1e-12)
 
 
+def test_depth_dependent_shear_quality():
+    config = make_config(
+        q_mu=lambda depth: np.where(depth <= 1000, 40.0, 69.3),
+        attenuation_reference_frequency_hz=2.5,
+        f0_for_pml_hz=1.0,
+    )
+    coords = np.zeros((1, 2, 2, 2, 3))
+    coords[..., 2] = [1000, 1500]
+    fields = {
+        "coords": coords,
+        "mu": np.ones(coords.shape[:-1]),
+        "lambda": np.ones(coords.shape[:-1]),
+    }
+    assert write_attenuation_if_configured(None, config, 1, 2, fields=fields)
+    assert np.all(fields["q_mu"][..., 0] == 40.0)
+    assert np.all(fields["q_mu"][..., 1] == 69.3)
+    assert fields["attenuation_reference_frequency_hz"] == 2.5
+    assert fields["tau_sigma"][0, 0, 0, 0, 0] == pytest.approx(20 / (2 * np.pi * 2.5))
+
+
 def test_bad_q_shape_raises():
     with pytest.raises(ValueError, match="4D"):
         compute_tau_from_q(np.zeros(4), NGLL, 3, 2.0)

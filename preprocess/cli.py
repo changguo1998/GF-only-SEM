@@ -486,12 +486,14 @@ def write_attenuation_if_configured(
                 n_sls,
             )
         n_sls = 3
-    f0_attenuation = float(getattr(config, "f0_for_pml_hz", 2.0))
-    q_mu_f = float(q_mu_val)
-    q_kappa_f = float(q_kappa_val)
+    f0_attenuation = float(
+        getattr(
+            config, "attenuation_reference_frequency_hz", getattr(config, "f0_for_pml_hz", 2.0)
+        )
+    )
     if logger:
         logger.info(
-            f"Writing SLS attenuation (q_mu={q_mu_f:.3g}, q_kappa={q_kappa_f:.3g}, "
+            f"Writing SLS attenuation (q_mu={q_mu_val}, q_kappa={q_kappa_val}, "
             f"n_sls={n_sls}, f0={f0_attenuation} Hz)..."
         )
 
@@ -503,8 +505,15 @@ def write_attenuation_if_configured(
         write_attenuation_to_model,
     )
 
-    q_mu_arr = np.full((n_cell, n_gll, n_gll, n_gll), q_mu_f, dtype=np.float64)
-    q_kappa_arr = np.full((n_cell, n_gll, n_gll, n_gll), q_kappa_f, dtype=np.float64)
+    def quality_field(value):
+        if callable(value):
+            if fields is None:
+                raise ValueError("Depth-dependent Q requires GLL coordinates")
+            value = value(fields["coords"][..., 2])
+        return np.full((n_cell, n_gll, n_gll, n_gll), value, dtype=np.float64)
+
+    q_mu_arr = quality_field(q_mu_val)
+    q_kappa_arr = quality_field(q_kappa_val)
     if fields is None:
         write_attenuation_to_model(model_path, q_kappa_arr, q_mu_arr, n_gll, n_sls, f0_attenuation)
     else:
