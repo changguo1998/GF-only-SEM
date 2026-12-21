@@ -36,6 +36,7 @@ examples/halfspace-50x50x25/depth_sweep/
 _greenfun_index.h5
 
 # Local agent/runtime artifacts
+/.hypa/
 .pi/
 .pi-subagents/
 
