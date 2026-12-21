@@ -96,7 +96,7 @@ and spack-installed `llvm` for clang-format.
 
 ## 测试与验证
 
-1. 运行入口、环境要求与验收门限见[测试指南](docs/testing.md)。
+1. 先查[算例设计](examples/README.md)和[专项配置限制](examples/forward-benchmarks/README.md)，再查[测试指南](docs/testing.md)中的运行入口与验收门限。
 1. 物理精度、后端一致性与资源测量见[专题报告索引](docs/test-reports/README.md)。
 1. 修改参考解、边界或记录格式前，先读[验证边界](docs/design/known-limitations.md)。
 
@@ -110,7 +110,7 @@ and spack-installed `llvm` for clang-format.
 - **Full names for scientific/physical variables**: Use descriptive full words, not single-letter or abbreviated names. Examples: `displacement`, `velocity`, `acceleration`, `strain`, `solver_dt`, `snapshot_stride`, `vertex_ids`, `green_tile_size_m`, `tilex_elements`. No `u`, `v`, `a`, `dt`, `ss`, `vid`, `tile_sz` — even in local scope. Single letters allowed only for pure math indices (`i`, `j`, `k`) in tight loops
 - **Timestep split**: `solver_dt` (auto from CFL) + `output_dt_s` (user snapshot interval), `snapshot_stride = output_dt_s / solver_dt`
 - **No receivers**: Postprocess uses shallow element-local GLL records, not receiver locations. No receivers.csv, receiver search, or interpolation. See `docs/design-decisions.md`.
-- **config.py is source of truth**: All simulation parameters live in `config.py`. Scripts read it at runtime; no duplicated constants. See `examples/halfspace/config.py`.
+- **算例配置**：Python 流程以 `config.py` 为准，纯 C++ 流程以选定的 `config_user*.cpp` 为准。两种入口并存时同步核对共用参数。
 - **Fixed filenames**: Examples use fixed output names (`model.h5`, `config.h5`, `partition_{r}.h5`, `record_{r}_{step}.h5`, `tile_index_x{i}_y{j}.h5`, `restart_{r}.h5`). No CLI overrides, except input paths.
 - **Console scripts in root pyproject**: Tool entry points live in root `pyproject.toml` `[project.scripts]` and install via `gf-calculation`, not `gf-preprocess`.
 - **Pipeline scripts read config**: `compare.sh` derives `N_RANKS` and runtime params from `config.py`, not hardcoded values.

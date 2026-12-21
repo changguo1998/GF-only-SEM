@@ -12,7 +12,7 @@ CUDA run:   wavefields/x/record_0_{step}.h5                (single rank)
 MPI run:    tmp/mpi_run/wavefields/x/record_{r}_{step}.h5  (16 ranks)
 
 Usage:
-    python3 compare_solvers.py [step ...]        # default: 400 700
+    python3 compare_solvers.py [step ...]        # default: snapshots at 4 and 7 s
 """
 
 from __future__ import annotations
@@ -122,10 +122,17 @@ def compare_step(step: int) -> tuple[float, float, int]:
 
 def main() -> int:
     try:
-        steps = [int(arg) for arg in sys.argv[1:]] or [400, 700]
+        steps = [int(arg) for arg in sys.argv[1:]]
     except ValueError as exc:
         print(f"invalid step argument: {exc}", file=sys.stderr)
         return 2
+
+    if not steps:
+        with h5py.File(os.path.join(CASE_DIR, "config.h5"), "r") as config:
+            simulation = config["simulation"].attrs
+            stride = int(simulation["snapshot_stride"])
+            interval_s = float(simulation["solver_dt"]) * stride
+            steps = [round(time_s / interval_s) * stride for time_s in (4.0, 7.0)]
 
     print(f"{'step':>6} {'n_common':>10} {'rel_l2':>12} {'corr':>12}")
     worst_rel_l2 = 0.0

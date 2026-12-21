@@ -7,5 +7,6 @@
 | 3 | [浅源与自由表面](../test-reports/05-large-domain/halfspace.md) | 地表源与 1 m 源的连续性仅说明相近埋深的响应接近 | 严格地表源的谱阶对照及 1 km 基线尚待细化参考解复核 |
 | 4 | [层状模型](../test-reports/05-large-domain/layered.md) | PyFK 的地表源采用 1 m 近似，层界面两侧都有测试 | 尚未测试恰在层界面上的点源 |
 | 5 | [有限 Q](../test-reports/03-viscoelastic/attenuation.md) | 传播级证据限于均匀介质横向 S 波 | 体积衰减的本构验证不能代替传播验证 |
-| 6 | [后端一致性](../test-reports/06-consistency/backend.md) | 弹性点力只直接比较了 x 方向两个时刻 | 不能外推至任意方向、衰减参数或多 GPU |
+| 6 | [后端一致性](../test-reports/06-consistency/backend.md) | 当前 18³ 配置尚未复测 | 对齐 CPU 和 CUDA 在 4 s、7 s 附近的 x 向力应变快照 |
 | 7 | [断点续算](../test-reports/07-engineering/restart.md) | 已核验状态读写与恢复入口 | 同一模型连续与恢复运行的逐步波场差分尚无记录 |
+| 8 | [专项正演配置](../../examples/forward-benchmarks/README.md) | 周期平面波缺少周期边界与初始场入口，有限 Q 设置尚未写入模型 | 接入所需物理条件后再验证。LOH 点力变体须采用同震源参考解 |

@@ -2,21 +2,31 @@
 
 End-to-end computation examples for gf-calculation.
 
-Each example is self-contained and demonstrates the computational pipeline:
+[正演专项算例](forward-benchmarks/README.md)仅提供 C++ 参数与对照设计，尚未执行。
+
+## 正演对照设计
+
+| 编号 | 算例 | 保持不变的条件与比较方法 |
+| ---: | --- | --- |
+| 1 | `fullspace-cubic`、`fullspace-expanded`、`fullspace-40cube` | 边长依次为 18、28、40 km。固定 1 km 单元、五层 C-PML、8 s 时长和 0.05 s 输出间隔。各轴震源坐标均比域中心大 500 m。按相对震源坐标比较回波。 |
+| 2 | [五网格研究](meshsize/README.md) | 固定域和物理震源坐标，改变分辨率。此组震源坐标与扩域组不同，不共用波场。 |
+| 3 | `halfspace`、`layer`、`layer-shallow-source`、`layer-surface-source-cpp` | 统一 22×22×11 网格数量及 1 Hz 点力。均匀模型用 Lamb 解，分层模型用 PyFK。分层源深为 278、100、0 m，与下层激发的 LOH 点力算例互补。 |
+| 4 | `finite-q-propagation`、[有限 Q 纵波](forward-benchmarks/README.md) | 共用波速、密度和峰值时刻 1.2 s 的 1 Hz 点力。横波组只开剪切损耗，纵波组只开体积损耗。两组分别与各自的弹性基线比较。 |
+| 5 | `halfspace-50x50x25`、`layered-50x50x25` | 统一记录 10 s。跨模型对照时将两组 `GF_SOURCE_DEPTH_M` 都设为 100 m，避开 1 km 层界面。保留原有独立默认埋深。 |
+
+大型模型的 Python 配置均设三个 SLS 机制，Qμ、Qκ 均为 1e9，供弹性极限对照。
+实际执行还需选用对应求解器并写入衰减数据。现有深度扫描使用弹性求解器，不能据此判断有限 Q 精度。
+
+## 完整算例的运行流程
 
 ```
 mesh generation → preprocess (GLL + material + PML + SLS attenuation) →
 forward solver → postprocess (Green's ftn extraction)
 ```
 
-The preprocessor auto-injects the config's viscoelastic (SLS) parameters
-(`q_mu`, `q_kappa`, `n_sls`) into `model.h5`. The solver to run is chosen by
-the user inside each example's `forward.sh` (commented-out, switchable).
-
-Green's function extraction uses configured shallow mesh vertices. No receivers.
-
-All current example configurations use a 1 Hz Ricker source. Their
-`f0_for_pml_hz` and, when present, SLS reference frequency match that source.
+Python 预处理在配置同时提供 `q_mu` 和 `q_kappa` 时写入 SLS 数据，参考频率取
+`f0_for_pml_hz`。纯 C++ 配置不自动写入这些数据。专项 LOH.3 的 2.5 Hz
+是目标材料参考频率，与点力主频 1 Hz 分开设置。
 
 ## Finite-Q Propagation
 
@@ -72,11 +82,11 @@ bash examples/halfspace/postprocess.sh  # Stage 4: Green's function extraction
 # Generate analytic reference + compare (no PYTHONPATH needed)
 # --source = displacement observation point; --receiver = point matching SEM source
 python examples/halfspace/reference.py examples/halfspace/greenfun \
-  --source 5556 5556 0 --receiver 5278 5278 278 --source-depth-m 278.0 \
+  --source 5778 5278 0 --receiver 5278 5278 278 --source-depth-m 278.0 \
   --output /tmp/lamb_ref.npz
 
 python examples/halfspace/compare.py examples/halfspace/greenfun \
-  --source 5556 5556 0 --receiver 5278 5278 278 \
+  --source 5778 5278 0 --receiver 5278 5278 278 \
   --reference /tmp/lamb_ref.npz --output /tmp/lamb_cmp.npz --fit-scale
 
 # Compare 10 deterministic surface points in several directions and distances
@@ -216,19 +226,16 @@ are no longer encoded in directory names):
 | `layer/` | Two-layer half-space — vs PyFK reference |
 | `fullspace-cubic/` | Full-space (all-PML) — **solver / backend (GPU vs CPU) comparison** |
 
-All configs use **viscoelastic (SLS) parameters**: `q_mu`, `q_kappa`, `n_sls`
-(and `f0_for_pml_hz`). The preprocessor auto-injects them into `model.h5`
-(`field/cell/tau_*`); selecting a viscoelastic solver therefore exercises the SLS code path.
-With the default Q→∞ (elastic limit) visco output is bit-identical to elastic; set
-`q_mu`/`q_kappa` to a finite value (e.g. `100.0`) for real attenuation.
+三个主算例的 Python 配置均采用弹性极限。有限 Q 横波传播另见
+[衰减验证报告](../docs/test-reports/03-viscoelastic/attenuation.md)。
 
 默认回归组合刻意避免全排列：`halfspace` 使用 SLS CPU+MPI，`layer` 使用
 elastic CPU+MPI，`fullspace-cubic` 使用 elastic CUDA。前两者的 0–2 s 主体波
 比较现在包含相关系数、拟合 L2 和绝对幅值硬门限；全空间继续使用 Stokes
 解析比较门限。完整选择理由见 [`docs/testing.md`](../docs/testing.md)。
 
-**Solver selection** is done by the user, not by test-case naming. Edit
-`examples/<case>/forward.sh` and uncomment ONE solver entry — options cover:
+对于提供 `forward.sh` 的算例，可在脚本中选择一个求解器。全空间主算例由
+`compare.sh` 直接调用 CUDA 求解器。
 
 | Option | Solver | Backend |
 |--------|--------|---------|
@@ -255,10 +262,9 @@ bash scripts/run_all_examples.sh --case halfspace # run one case
 bash scripts/run_all_examples.sh                  # run all cases
 ```
 
-`fullspace-cubic` is the GPU vs CPU comparison case: its `compare.sh` runs the
-CUDA solver (skips gracefully with "SKIP: no GPU available" when no GPU is
-present), and `compare_solvers.py` aligns the CUDA and MPI-CPU strain fields
-(rel_l2, Pearson correlation). [后端验证](../docs/test-reports/06-consistency/backend.md)
+`fullspace-cubic/compare.sh` 在没有 GPU 时跳过。它不自动生成 CPU 对照波场。
+另行准备同一配置的 MPI-CPU 记录后，`compare_solvers.py` 默认按物理坐标对齐
+最接近 4 s 和 7 s 的快照。显式参数仍是求解步号。见[后端验证](../docs/test-reports/06-consistency/backend.md)。
 
 [五网格运行方法](meshsize/README.md)与[扩域研究](../docs/test-reports/04-numerics/grid-convergence.md)用于检查网格和边界影响。
 

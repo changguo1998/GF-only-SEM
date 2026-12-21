@@ -22,13 +22,13 @@ lz = 25000.0
 polynomial_order = 4
 
 output_dt_s = 0.05
-total_duration_s = 7.5
+total_duration_s = 10.0
 cfl_safety = 0.5
 log_stride = 100
 restart_dt_s = 0.0
 
 snapshot_precision = "float32"
-storage_limit_gb = 260.0
+storage_limit_gb = 320.0
 record_depth_max_m = 2000.0
 
 # Interior bounds are x/y=[5, 45] km. Tiles x1-x3/y2 cover x=[15, 34] km

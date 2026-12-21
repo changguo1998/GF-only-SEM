@@ -1,4 +1,4 @@
-/// Coarsened 28 km homogeneous full-space diagnostic configuration.
+/// Matched-resolution 28 km homogeneous full-space diagnostic configuration.
 
 #include <cmath>
 #include <vector>
@@ -9,23 +9,23 @@ namespace gf {
 
 Config get_config() {
     Config config;
-    config.title = "fullspace_expanded_22cube";
-    config.nx_elements = 22;
-    config.ny_elements = 22;
+    config.title = "fullspace_expanded_28cube";
+    config.nx_elements = 28;
+    config.ny_elements = 28;
     config.lx_m = 28000.0;
     config.ly_m = 28000.0;
     config.lz_m = 28000.0;
     config.polynomial_order = 4;
-    config.output_dt_s = 0.01;
+    config.output_dt_s = 0.05;
     config.total_duration_s = 8.0;
     config.cfl_safety = 0.5;
     config.log_stride = 100;
     config.restart_dt_s = 0.5;
     config.snapshot_precision_bytes = 4;
-    config.storage_limit_gb = 20.0;
+    config.storage_limit_gb = 300.0;
     config.record_depth_max_m = 28000.0;
-    config.tilex_elements = {3, 3, 3, 3};
-    config.tiley_elements = {3, 3, 3, 3};
+    config.tilex_elements = {5, 4, 4, 5};
+    config.tiley_elements = {5, 4, 4, 5};
     config.n_ranks = 16;
     config.pml_xmin = 5;
     config.pml_xmax = 5;
@@ -33,9 +33,9 @@ Config get_config() {
     config.pml_ymax = 5;
     config.pml_zmin = 5;
     config.pml_zmax = 5;
-    config.source_x_m = 14636.363636363636;
-    config.source_y_m = 14636.363636363636;
-    config.source_z_m = 14636.363636363636;
+    config.source_x_m = 14500.0;
+    config.source_y_m = 14500.0;
+    config.source_z_m = 14500.0;
     config.source_force_amplitude_n = 1.0e20;
     config.f0_for_pml_hz = 1.0;
     return config;

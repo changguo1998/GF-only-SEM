@@ -18,12 +18,12 @@ Config get_config() {
     config.lz_m = 25000.0;
     config.polynomial_order = 4;
     config.output_dt_s = 0.05;
-    config.total_duration_s = 7.5;
+    config.total_duration_s = 10.0;
     config.cfl_safety = 0.5;
     config.log_stride = 100;
     config.restart_dt_s = 0.0;
     config.snapshot_precision_bytes = 4;
-    config.storage_limit_gb = 260.0;
+    config.storage_limit_gb = 320.0;
     config.record_depth_max_m = 2000.0;
     config.tilex_elements = {10, 10, 4, 5, 11};
     config.tiley_elements = {10, 8, 5, 7, 10};

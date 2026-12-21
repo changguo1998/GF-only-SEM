@@ -1,4 +1,7 @@
-# 50×50×25 layered half-space source-depth test
+# 50×50×25 层状半空间震源埋深测试
+
+默认震源埋深 100 m。与均匀模型对照时，两组均采用此埋深和 10 s 记录。
+深度扫描使用弹性 CUDA 求解器。Python 配置中的 SLS 参数用于弹性极限对照。
 
 This case uses the shared 50×50×25, 1 km-element geometry. The 1 km material
 interface coincides with the first horizontal mesh face. A moderately soft

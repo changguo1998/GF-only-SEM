@@ -10,8 +10,8 @@ Material properties are depth-dependent piecewise functions matching
 the PyFK LAYER_MODEL for consistent comparison.
 
 Domain: 10 km × 10 km × 5 km (x, y, z)
-Layer 1 (z < 500 m):  Vp=2500 m/s, Vs=1500 m/s, density=2200 kg/m³
-Layer 2 (z >= 500 m): Vp=5000 m/s, Vs=3000 m/s, density=2700 kg/m³
+Layer 1 (z <= 500 m):  Vp=2500 m/s, Vs=1500 m/s, density=2200 kg/m³
+Layer 2 (z > 500 m): Vp=5000 m/s, Vs=3000 m/s, density=2700 kg/m³
 Mesh: layer-aligned hexahedral, 22×22×11 = 5324 elements
       (the first z element is 500 m thick; the remaining 10 are 450 m)
 

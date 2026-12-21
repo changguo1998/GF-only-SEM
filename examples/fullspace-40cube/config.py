@@ -1,6 +1,6 @@
 """Expanded 40 km homogeneous full-space diagnostic model.
 
-The mesh keeps the 1 km element size of the verified 28-cube expanded model
+The mesh keeps the 1 km element size of the 18 km and 28 km models
 while moving the five-element C-PML farther from the source. Debug snapshots
 use a 0.05 s output interval to keep the full-domain four-field records within
 the local disk budget; the solver timestep remains CFL-controlled.

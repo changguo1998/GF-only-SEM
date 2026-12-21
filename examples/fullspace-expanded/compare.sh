@@ -9,7 +9,7 @@ MEMORY_LIMIT_GB="${GF_MEM_LIMIT_GB:-60}"
 
 source "${PROJECT_ROOT}/scripts/env.sh" >/dev/null 2>&1 || true
 
-echo "=== Expanded full-space: 28 km, 22^3, 1 Hz ==="
+echo "=== Expanded full-space: 28 km, 28^3, 1 Hz ==="
 cd "${CASE_DIR}"
 PYTHONPATH="${PROJECT_ROOT}" python3 mesh_gen.py
 
@@ -32,8 +32,7 @@ for direction in x y z; do
 done
 
 rm -rf greenfun
-# Four ranks used 32.3 GiB for the historical 22-cube case; the shared cgroup
-# limit protects this slightly larger recording region from exceeding 60 GiB.
+# Keep the shared memory limit in force for the larger physical interior.
 "${MEMLIMIT}" "${MEMORY_LIMIT_GB}" -- mpirun -n "${POSTPROCESS_RANKS:-4}" \
     "${BIN}/gf_postprocess_mpi" model.h5 config.h5 \
     --fx wavefields/x/ --fy wavefields/y/ --fz wavefields/z/ -o greenfun/

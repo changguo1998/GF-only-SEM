@@ -1,8 +1,8 @@
 # Mesh-size study: fullspace 18 / 20 / 22 / 24 / 28
 
-Five full-space SEM cases that differ ONLY in the grid. Everything else —
-domain, source, frequency, duration, receivers — is identical, so the only
-axis being varied is spatial resolution (elements per S wavelength).
+五组网格固定 18 km 域、震源坐标、频率、时长及目标采样点，改变空间分辨率。
+PML 取整数层，厚度约为 4.91～5.40 km。CFL 时间步与最近 GLL 点也可能变化。
+比较时应使用回波前的相同时间窗，在实际采样坐标求参考解。
 
 **28³ is the agreed ceiling** — no denser grids will be added. Memory is the
 binding constraint: estimated postprocess peak ~57 GB at 28³ vs ~89 GB for a
@@ -38,10 +38,10 @@ artifacts (`model.h5`, `config.h5`, `wavefields/`, `greenfun/`).
 |-----------|-------|
 | Domain | 18 km × 18 km × 18 km |
 | GLL order | N=4 |
-| Source | point force at (9375, 9375, 9375) m — inside every element (never on a GLL node) of every grid |
+| 震源 | 五组均位于 (9375, 9375, 9375) m。24³ 网格上恰好位于单元中心 GLL 节点。 |
 | Force | 1e20 N |
 | STF | Ricker f0=1 Hz, t0=2 s, 8 s duration |
-| Time step | solver_dt = output_dt_s = 0.01 s, 800 steps |
+| 采样 | 输出间隔 0.01 s，8 s 共 800 帧。求解步长与快照步幅以预处理生成的 `config.h5` 为准。 |
 | Material | vp=5000 / vs=3000 / rho=2700 |
 | PML | ≈1.0 λp in meters (5.00 / 5.40 / 4.91 / 5.25 / 5.14 km) |
 | Receivers | 64 fixed points; each grid compares at its NEAREST recorded GLL node, and the analytical solution is evaluated at that node's true coordinates |

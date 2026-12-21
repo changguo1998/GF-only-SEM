@@ -130,14 +130,15 @@ solver.sh elastic cpu mpi -- --direction x
 
 ## Configuration
 
-`config.py` (Python script, no YAML/TOML). See `examples/halfspace/config.py`.
+Python 算例以 `config.py` 为入口，见 [均匀半空间配置](examples/halfspace/config.py)。
+纯 C++ 算例使用 `config_user*.cpp`，参数接口见 [gf_config.h](preprocess/include/gf_config.h)。
 
 Key fields: `polynomial_order`, `output_dt_s`, `total_duration_s`, `cfl_safety`,
 `n_ranks`, `pml_thickness`, `source_x_m`/`source_y_m`, `record_depth_max_m`,
 `tilex_elements`, `tiley_elements`, `stf_func(t_s)`, `vp_m_s`/`vs_m_s`/`density_kg_m3` callables.
 
-All current examples use a 1 Hz Ricker source. `f0_for_pml_hz` and the SLS reference
-frequency are kept consistent with the source frequency.
+[正演对照设计](examples/README.md)说明如何选择全空间、半空间和分层算例。
+[专项 C++ 配置](examples/forward-benchmarks/README.md)仅提供模型设置，未接入自动回归。
 
 ## Design Highlights
 

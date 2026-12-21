@@ -13,8 +13,8 @@ namespace gf {
 Config get_config() {
     Config c;
     c.title = "halfspace_example";
-    c.nx_elements = 18;
-    c.ny_elements = 18;
+    c.nx_elements = 22;
+    c.ny_elements = 22;
     c.lx_m = 10000.0;
     c.ly_m = 10000.0;
     c.lz_m = 5000.0;
@@ -27,8 +27,8 @@ Config get_config() {
     c.snapshot_precision_bytes = 4;
     c.storage_limit_gb = 10.0;
     c.record_depth_max_m = 2000.0;
-    c.tilex_elements = {4, 4, 4};
-    c.tiley_elements = {4, 4, 4};
+    c.tilex_elements = {4, 4, 4, 4};
+    c.tiley_elements = {4, 4, 4, 4};
     c.n_ranks = 16;
     c.pml_xmin = 3;
     c.pml_xmax = 3;
@@ -40,13 +40,13 @@ Config get_config() {
     c.source_y_m = 5278.0;
     c.source_z_m = 278.0;
     c.source_force_amplitude_n = 1.0e20;
-    c.f0_for_pml_hz = 2.0;
+    c.f0_for_pml_hz = 1.0;
     return c;
 }
 
 /// Source time function: evaluate force amplitude at time t.
 double stf_func(double t_s) {
-    double f0_hz = 2.0;
+    double f0_hz = 1.0;
     double t0_s = 1.0;
     double a = M_PI * f0_hz * (t_s - t0_s);
     return 1.0e20 * (1.0 - 2.0 * a * a) * std::exp(-(a * a));

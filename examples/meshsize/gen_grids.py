@@ -7,9 +7,8 @@ IDENTICAL across the five cases:
 
   * domain 18 km³, N=4 GLL order, vp=5000 / vs=3000 / rho=2700
   * Ricker f0=1 Hz, t0=2 s, 8 s duration, dt=0.01, force 1e20 N
-  * SOURCE at exactly (9375, 9375, 9375) m in all five — inside every element
-    (never on a GLL node) of every grid: 18³ nodes at 9000/10000 m, 20³ at
-    9000/9800, 22³ at 9000/9818.2, 24³ at 9000/9750, 28³ at 9000/9642.9
+  * SOURCE at exactly (9375, 9375, 9375) m in all five grids, never on an
+    element face. It coincides with the central GLL node of its cell at 24³.
   * PML thickness held ~constant in METERS (5.00/5.40/4.91/5.25/5.14 km ≈ 1.0 λp):
     18³→5, 20³→6, 22³→6, 24³→7, 28³→8
   * tiles partition the interior: 18/20 → [2,2,2,2]², 22/24 → [2,2,3,3]²,

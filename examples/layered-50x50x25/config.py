@@ -46,6 +46,11 @@ f0_for_pml_hz = 1.0
 frequency_hz = 1.0
 peak_time_s = 1.0
 
+# Match the homogeneous elastic-limit control for Python SLS preprocessing.
+q_mu = 1.0e9
+q_kappa = 1.0e9
+n_sls = 3
+
 
 def stf_func(time_s):
     phase = np.pi * frequency_hz * (time_s - peak_time_s)

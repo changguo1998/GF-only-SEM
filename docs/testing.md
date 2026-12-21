@@ -4,6 +4,9 @@
 
 ## 测试分层
 
+[算例总览](../examples/README.md)列出各组对照时需要固定的条件。
+[六份专项 C++ 配置](../examples/forward-benchmarks/README.md)仅用于设计，尚未纳入以下运行清单。
+
 | 层级 | 内容 | 运行时机 | 判定方式 |
 | --- | --- | --- | --- |
 | L0 | Python/C++ 单元测试 | 每次修改 | 断言全部通过 |
@@ -96,13 +99,13 @@ build-debug/tests/test_sls_finite_q --reporter compact
 | --- | --- | --- | --- | --- |
 | `halfspace` | 22×22×11；1 Hz；278 m 埋源；Q=1e9；自由表面 | SLS CPU+MPI，16 ranks | SLS 弹性极限下的自由表面主体波、幅值、三方向张量 | 0–2 s：corr≥0.98，拟合 L2≤0.10，scale∈[0.8,1.2] |
 | `layer` | 22×22×11；1 Hz；500 m 界面对齐；278 m 埋源；Q=1e9 | elastic CPU+MPI，16 ranks | 层状材料、界面、MPI 正演与 PyFK 一致性 | 0–2 s：corr≥0.98，拟合 L2≤0.20，scale∈[0.8,1.2] |
-| `fullspace-cubic` | 24³；1 Hz；全六面 PML；8 s；Q=1e9 | elastic CUDA | 全空间传播、PML、CUDA 和 Stokes 解析解 | corr≥0.80，scale∈[0.8,1.2]；0.80–0.95 记为相关性警告，原因需另行验证 |
+| `fullspace-cubic` | 18³；1 Hz；全六面 PML；8 s；Q=1e9 | elastic CUDA | 全空间传播、PML、CUDA 和 Stokes 解析解 | corr≥0.80，scale∈[0.8,1.2]；0.80–0.95 记为相关性警告，原因需另行验证 |
 
 选择理由：
 
 - 物理后端不是新的物理模型。CPU–CUDA 只需在同一个 `fullspace-cubic` 输入上比较，避免在
   半空间和层状模型上重复六种 solver 组合。
-- 三个力方向用于生成完整 Green 张量；CPU–CUDA 数值一致性只比较 x 方向的 step 400/700，
+- 三个力方向用于生成完整 Green 张量；CPU–CUDA 数值一致性只比较 x 方向最接近 4 s 和 7 s 的快照，
   因为另外两个方向已经由解析解算例覆盖。
 - Q=1e9 用于严格弹性极限；有限 Q 使用 SPECFEM 参数独立验证 Qμ=20 剪切和 Qκ=10 体积响应。
   `finite-q-propagation` 再用 Qμ=20/Qκ→∞ 验证 1–2 个 S 波长传播后的解析振幅衰减与相位
@@ -125,13 +128,17 @@ PASS 不再只表示流程运行成功。
 
 ## 专项算例
 
-n大型半空间采用 50×50×25 个 1 km 单元，顶面自由，四侧与底部各有五层 C-PML。默认 1 Hz 震源埋深 1 km。对照方法见[均匀介质](../examples/halfspace-50x50x25/README.md)和[层状介质](../examples/layered-50x50x25/README.md)。复用波场前先核对配置。
+大型半空间采用 50×50×25 个 1 km 单元，记录 10 s，输出间隔 0.05 s。
+[均匀介质](../examples/halfspace-50x50x25/README.md)默认埋深 1 km，
+[层状介质](../examples/layered-50x50x25/README.md)默认埋深 100 m。
+跨模型比较时两组均取 100 m，避免震源位于层界面。复用波场前核对埋深、时长和采样间隔。
 
 | 算例 | 何时运行 | 与主算例的差异 | 检查目标 |
 | --- | --- | --- | --- |
 | `layer-shallow-source` | 修改震源定位/插值时 | 仅把层状模型震源改为 100 m | 浅部非 GLL 点埋源有效；主体波与 PyFK 一致 |
-| `layer-surface-source-cpp` | 修改 C++ 预处理或地表源时 | `source_z_m=None`，全 C++ 流程 | 地表源定位及 C++ mesh→postprocess 链路有效 |
-| `fullspace-expanded` | 修改 PML或边界时 | 28 km 域、22³、约 6.36 km PML | 待用新参考解复测边界影响 |
+| `layer-surface-source-cpp` | 修改 C++ 预处理或地表源时 | C++ 以 `source_z_m = -1.0` 选择自由表面 | 地表源定位及 C++ 全流程 |
+| `fullspace-expanded` | 修改 PML 或边界时 | 28 km 域、28³、5 km PML | 与 18 km、40 km 域按相同源距复测边界影响 |
+| `fullspace-40cube` | 核对远场或扩大边界距离时 | 40 km 域、40³、5 km PML | 对照同源距的回波前波形，单独报告晚期误差 |
 | `finite-q-propagation` | 修改 SLS、衰减预处理或 record schema 时 | 20×14×14；1 Hz；Qμ=20/Qκ→∞；y 力沿 x 传播 | 对照解析复波数检查振幅和相位 |
 | `meshsize/fullspace*` | 修改离散或开展收敛研究时 | 18³/20³/22³/24³/28³，共用 64 固定物理点 | 分辨率变化与边界误差分离；28³ 为常规研究上限 |
 
