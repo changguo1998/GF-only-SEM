@@ -23,6 +23,7 @@ import reference as pyfk_reference  # noqa: E402
 
 pyfk_reference.LAYER_MODEL = config.LAYER_MODEL
 pyfk_reference.DK = config.DK
+pyfk_reference.SUPPRESSION_SIGMA = config.SUPPRESSION_SIGMA
 pyfk_reference.SMTH = config.SMTH
 pyfk_reference.PMIN = config.PMIN
 pyfk_reference.PMAX = config.PMAX

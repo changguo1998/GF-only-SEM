@@ -89,4 +89,9 @@ for index, xyz in enumerate(data["xyz"]):
         l2=l2,
         scale=scale,
         corr=corr,
+        **(
+            {}
+            if name.startswith("halfspace")
+            else dict(dk=reference.DK, suppression_sigma=reference.SUPPRESSION_SIGMA)
+        ),
     )

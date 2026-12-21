@@ -200,6 +200,8 @@ def run(greenfun_dir: str):
         rdep=0.0,
         npt=n_steps,
         dt=dt_s,
+        dk=0.00625,
+        suppression_sigma=8.0,
         samples_before_first_arrival=50,
     )
 
@@ -230,6 +232,8 @@ def run(greenfun_dir: str):
         rdep=float(coords[best_idx, 2]) / 1000.0,  # receiver depth in km
         npt=n_steps,
         dt=dt_s,
+        dk=0.00625,
+        suppression_sigma=8.0,
         samples_before_first_arrival=50,
     )
     pyfk_actual = calculate_gf(pyfk_config_actual)
