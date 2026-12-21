@@ -18,6 +18,8 @@ struct Attenuation {
 
 constexpr Material uniform{5000, 3000, 2700};
 constexpr double amplitude_n = 1.0e18;
+constexpr double interface_depth_m = 1000;
+constexpr double peak_time_s = 1.2;
 
 inline Config box(const char* title, int nx, int ny, int nz, double spacing_m, bool free_top) {
     Config config;
@@ -60,7 +62,7 @@ inline Config grazing(const char* title, int nx) {
 }
 
 constexpr Material layered_material(double depth_m) {
-    return depth_m <= 1000 ? Material{4000, 2000, 2600} : Material{6000, 3464, 2700};
+    return depth_m <= interface_depth_m ? Material{4000, 2000, 2600} : Material{6000, 3464, 2700};
 }
 
 }  // namespace gf::benchmark

@@ -2,7 +2,20 @@
 
 End-to-end computation examples for gf-calculation.
 
-[正演专项算例](forward-benchmarks/README.md)仅提供 C++ 参数与对照设计，尚未执行。
+## 单独执行正演
+
+1. 先按根目录说明加载环境并构建 Debug 求解器。进入算例目录后执行
+   `bash forward.sh --check` 可检查配置，不生成网格。执行 `bash forward.sh cpu`
+   使用 MPI，`bash forward.sh cuda` 使用单卡。五网格组在各自的子目录执行。
+   默认读取 `bin-debug/`，可用绝对路径 `GF_BIN_DIR` 指定其他目录。
+1. 新脚本将网格、预处理文件和波场写入算例下的
+   `build-forward-后端/物理类型/`，物理类型为 `elastic` 或 `viscoelastic`。
+   同名运行目录已存在时停止，重算前需移走该目录。旧版对比脚本仍按原路径读取。
+1. 既有的 `halfspace`、`layer`、`layer-shallow-source` 仍用无参数的
+   `bash forward.sh`，后端在脚本中选择，输出在算例目录。纯 C++ 地表震源只支持
+   CUDA，输出直接位于 `build-forward-cuda/`。周期平面波仅支持配置检查。
+1. 常规算例依次执行三个力方向。有限 Q 横波只执行 y 方向，分别生成弹性和黏弹性波场。
+   [专项算例](forward-benchmarks/README.md)按对照设计选择方向。正演入口不执行格林函数提取或理论对比。
 
 ## 正演对照设计
 
@@ -25,8 +38,8 @@ forward solver → postprocess (Green's ftn extraction)
 ```
 
 Python 预处理在配置同时提供 `q_mu` 和 `q_kappa` 时写入 SLS 数据，参考频率取
-`f0_for_pml_hz`。纯 C++ 配置不自动写入这些数据。专项 LOH.3 的 2.5 Hz
-是目标材料参考频率，与点力主频 1 Hz 分开设置。
+`attenuation_reference_frequency_hz`，未指定时使用 `f0_for_pml_hz`。
+两种 Q 均可设为常数或接收 GLL 节点深度数组的函数。纯 C++ 预处理不自动写入这些数据。
 
 ## Finite-Q Propagation
 

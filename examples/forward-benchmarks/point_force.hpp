@@ -5,7 +5,7 @@ namespace gf {
 
 double stf_func(double time_s) {
     constexpr double pi = 3.141592653589793;
-    const double phase = pi * (time_s - 1.2);
+    const double phase = pi * (time_s - benchmark::peak_time_s);
     return benchmark::amplitude_n * (1 - 2 * phase * phase) * std::exp(-phase * phase);
 }
 
