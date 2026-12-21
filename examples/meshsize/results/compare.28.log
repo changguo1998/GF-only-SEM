@@ -1,7 +1,0 @@
-CASE: meshsize/fullspace28
-Run date: 2026-09-20
-Elements: 21952 (28x28x28)
-Preprocess: PASS; nsteps=800; 16 partitions; SEM consistency PASS
-CUDA x/y/z: 256.430 / 256.100 / 246.433 s; PASS
-MPI postprocess: 3 ranks; 772.6 s; 16 tiles; PASS under 64 GB cgroup limit
-Fixed-receiver comparison: PASS; see stage6_fixed.28.log
