@@ -509,7 +509,13 @@ def write_attenuation_if_configured(
         if callable(value):
             if fields is None:
                 raise ValueError("Depth-dependent Q requires GLL coordinates")
-            value = value(fields["coords"][..., 2])
+            from preprocess.material_sampling import sample_materials
+
+            def evaluate(xyz):
+                samples = np.asarray(value(xyz[:, 2]), dtype=np.float64)
+                return np.broadcast_to(samples, (len(xyz),))
+
+            return sample_materials(fields["coords"], [evaluate])[0]
         return np.full((n_cell, n_gll, n_gll, n_gll), value, dtype=np.float64)
 
     q_mu_arr = quality_field(q_mu_val)

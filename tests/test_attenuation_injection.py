@@ -229,16 +229,17 @@ def test_depth_dependent_shear_quality():
         attenuation_reference_frequency_hz=2.5,
         f0_for_pml_hz=1.0,
     )
-    coords = np.zeros((1, 2, 2, 2, 3))
-    coords[..., 2] = [1000, 1500]
+    coords = np.zeros((2, 2, 2, 2, 3))
+    coords[0, ..., 2] = [500, 1000]
+    coords[1, ..., 2] = [1000, 1500]
     fields = {
         "coords": coords,
         "mu": np.ones(coords.shape[:-1]),
         "lambda": np.ones(coords.shape[:-1]),
     }
-    assert write_attenuation_if_configured(None, config, 1, 2, fields=fields)
-    assert np.all(fields["q_mu"][..., 0] == 40.0)
-    assert np.all(fields["q_mu"][..., 1] == 69.3)
+    assert write_attenuation_if_configured(None, config, 2, 2, fields=fields)
+    assert np.all(fields["q_mu"][0] == 40.0)
+    assert np.all(fields["q_mu"][1] == 69.3)
     assert fields["attenuation_reference_frequency_hz"] == 2.5
     assert fields["tau_sigma"][0, 0, 0, 0, 0] == pytest.approx(20 / (2 * np.pi * 2.5))
 

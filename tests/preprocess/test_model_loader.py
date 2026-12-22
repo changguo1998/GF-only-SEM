@@ -79,3 +79,15 @@ class TestModelLoader:
         assert np.allclose(vp, 4200.0)
         assert np.allclose(vs, 1500.0)  # default
         assert np.allclose(density, 2500.0)  # default
+
+
+def test_layer_interface_uses_cell_side():
+    coords = np.zeros((3, 2, 2, 2, 3))
+    coords[..., 2] = np.array([[0, 500], [500, 950], [450, 550]])[:, None, None, :]
+    original = coords.copy()
+    config = types.SimpleNamespace(vs_m_s=lambda x, y, z: np.where(z <= 500 + 1e-6, 1500, 3000))
+    _, speed, _ = load_and_interpolate(None, coords, config=config)
+    np.testing.assert_array_equal(speed[0], 1500)
+    np.testing.assert_array_equal(speed[1], 3000)
+    np.testing.assert_array_equal(speed[2, 0, 0], [1500, 3000])
+    np.testing.assert_array_equal(coords, original)

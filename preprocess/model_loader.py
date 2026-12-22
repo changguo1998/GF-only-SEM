@@ -24,6 +24,8 @@ from typing import cast
 import numpy as np
 import numpy.typing as npt
 
+from preprocess.material_sampling import sample_materials
+
 
 def load_and_interpolate(
     model_path: str | None,
@@ -52,32 +54,20 @@ def load_and_interpolate(
     Returns:
         ``(vp, vs, density)`` — each ``[n_cell, NGLL, NGLL, NGLL]`` float64.
     """
-    shape = gll_coords.shape[:-1]
 
-    vp = _resolve_one_field("vp", shape, gll_coords, vp_func, config)
-    vs = _resolve_one_field("vs", shape, gll_coords, vs_func, config)
-    density = _resolve_one_field("density", shape, gll_coords, density_func, config)
+    def evaluator(explicit, name, fallback):
+        func = explicit if explicit is not None else _resolve_callable(config, name, fallback)
+        return lambda xyz: _evaluate_field(xyz, func, (len(xyz),))
+
+    vp, vs, density = sample_materials(
+        gll_coords,
+        [
+            evaluator(vp_func, "vp_m_s", _default_vp),
+            evaluator(vs_func, "vs_m_s", _default_vs),
+            evaluator(density_func, "density_kg_m3", _default_density),
+        ],
+    )
     return vp, vs, density
-
-
-def _resolve_one_field(
-    key: str,
-    shape: tuple[int, ...],
-    gll_coords: npt.NDArray[np.float64],
-    explicit_func: Callable | None,
-    config: types.ModuleType | None,
-) -> npt.NDArray[np.float64]:
-    """Resolve a single material field: explicit > config callable > default."""
-    flat = gll_coords.reshape(-1, 3)
-
-    if explicit_func is not None:
-        return _evaluate_field(flat, explicit_func, shape)
-
-    _attr_map = {"vp": "vp_m_s", "vs": "vs_m_s", "density": "density_kg_m3"}
-    _default_map = {"vp": _default_vp, "vs": _default_vs, "density": _default_density}
-
-    callable_func = _resolve_callable(config, _attr_map[key], _default_map[key])
-    return _evaluate_field(flat, callable_func, shape)
 
 
 def _evaluate_field(
