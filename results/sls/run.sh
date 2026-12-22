@@ -7,7 +7,8 @@ export GF_BIN_DIR="$root/bin" PATH="$root/bin:$root/.venv/bin:$PATH" PYTHONPATH=
 mkdir -p tmp/sls
 for name in "$@"; do
     case "$name" in
-        joint) direction=x ;;
+        shear) direction=y ;;
+        bulk|joint|bulk_wide|joint_wide) direction=x ;;
         halfspace|layer) direction=z ;;
         *) exit 2 ;;
     esac

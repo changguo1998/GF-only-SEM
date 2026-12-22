@@ -20,9 +20,11 @@ from fk_model import predict
 from examples.layer import reference
 from preprocess.attenuation import compute_tau_from_q
 
+FULL_SPACE = ("shear", "bulk", "joint", "bulk_wide", "joint_wide")
 
-def load(name):
-    if name in ("joint", "layer", "halfspace"):
+
+def load(name, archived=False):
+    if not archived and name != "loh3":
         return dict(np.load(folder / f"{name}.npz"))
     path = {"bulk": "finite-q-p", "shear": "finite-q-propagation", "loh3": "loh3"}[name]
     source = folder.parent / "interface/loh3" if name == "loh3" else base / path / "viscoelastic"
@@ -102,7 +104,7 @@ def compare(name, compute):
     observed = data[field][: len(t)].astype(float)
     target = folder / f"{name}-reference.npz"
     if compute:
-        if name in ("bulk", "shear", "joint"):
+        if name in FULL_SPACE:
             pred = full(name, data, t, 4)
             other = full(name, data, t, 8)
             print(
@@ -132,5 +134,5 @@ def compare(name, compute):
 
 if __name__ == "__main__":
     print("case,index,field,distance_m,relative_l2,scale,correlation")
-    for name in sys.argv[1:] or ["shear", "bulk", "joint", "halfspace", "layer", "loh3"]:
+    for name in sys.argv[1:] or [*FULL_SPACE, "halfspace", "layer", "loh3"]:
         compare(name, len(sys.argv) > 1)

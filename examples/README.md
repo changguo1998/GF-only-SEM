@@ -43,12 +43,7 @@ Python 预处理在配置同时提供 `q_mu` 和 `q_kappa` 时写入 SLS 数据�
 
 ## Finite-Q Propagation
 
-`finite-q-propagation` is the small analytical attenuation/dispersion regression. It runs an
-elastic baseline and a Qμ=20 viscoelastic y-force on a 20×14×14 full-space mesh, then compares
-the finite-Q/elastic transfer between one and two S wavelengths against the exact complex SLS
-Green function at 0.75–1.0 Hz. The x direction and time are a two-times scaling of the former
-2 Hz case. The transverse section was widened from 12 to 14 km so its non-PML width exceeds
-one S wavelength without changing the 1 km element size.
+`finite-q-propagation` 使用 26×22×22 个 1 千米单元，横向物理区宽 12 千米。对弹性和 Qμ=20 的黏弹性介质施加 y 向点力，比较沿 x 方向传播一个和两个 S 波长后的频谱比，并在 0.75～1 Hz 对照解析复波数。
 
 ```bash
 bash examples/finite-q-propagation/run.sh auto  # CUDA when available, else 2-rank CPU

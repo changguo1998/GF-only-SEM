@@ -6,7 +6,7 @@ from compare import base, full, load
 
 for name, case, axis in [("shear", "finite-q-propagation", "y"), ("bulk", "finite-q-p", "x")]:
     path = base / case / "elastic"
-    original = load(name)
+    original = load(name, archived=True)
     data = dict(np.load(path / f"{axis}.npz"))
     with h5py.File(path / "config.h5") as cfg:
         data.update(stf=cfg["source/stf_values"][:], stf_t=cfg["source/stf_t"][:])

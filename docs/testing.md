@@ -153,7 +153,7 @@ PASS 不再只表示流程运行成功。
 | `layer-surface-source-cpp` | 修改 C++ 预处理或地表源时 | C++ 以 `source_z_m = -1.0` 选择自由表面 | 地表源定位及 C++ 全流程 |
 | `fullspace-expanded` | 修改 PML 或边界时 | 28 km 域、28³、5 km PML | 与 18 km、40 km 域按相同源距复测边界影响 |
 | `fullspace-40cube` | 核对远场或扩大边界距离时 | 40 km 域、40³、5 km PML | 对照同源距的回波前波形，单独报告晚期误差 |
-| `finite-q-propagation` | 修改 SLS、衰减预处理或 record schema 时 | 20×14×14；1 Hz；Qμ=20/Qκ→∞；y 力沿 x 传播 | 对照解析复波数检查振幅和相位 |
+| `finite-q-propagation` | 修改 SLS、衰减预处理或 record schema 时 | 26×22×22；1 Hz；Qμ=20/Qκ→∞；y 力沿 x 传播 | 对照解析复波数检查振幅和相位 |
 | `meshsize/fullspace*` | 修改离散或开展收敛研究时 | 18³/20³/22³/24³/28³，共用 64 固定物理点 | 分辨率变化与边界误差分离；28³ 为常规研究上限 |
 
 GPU 测试需要可访问的 CUDA 设备，MPI 测试需要可启动多个进程。若缺少设备导致跳过，应单独记录。
