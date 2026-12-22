@@ -70,8 +70,8 @@ std::complex<double> harmonic_modulus_ratio(
     StrainMode mode, double solver_dt, double frequency_hz,
     const std::array<double, SLS::N_SLS>& tau_epsilon_values_s) {
     constexpr int polynomial_order = 3;
-    constexpr int n_cycles = 20;
-    constexpr int discarded_cycles = 5;
+    constexpr int n_cycles = 60;
+    constexpr int discarded_cycles = 40;
     const double angular_frequency = 2.0 * std::acos(-1.0) * frequency_hz;
     const int steps_per_cycle = static_cast<int>(std::lround(1.0 / (frequency_hz * solver_dt)));
 
@@ -159,7 +159,7 @@ void require_expected_modulus(const std::complex<double>& measured_modulus_ratio
     INFO("expected modulus ratio = " << expected_modulus_ratio);
     INFO("measured effective Q = " << measured_effective_q);
     INFO("expected effective Q = " << expected_effective_q);
-    REQUIRE(std::abs(measured_modulus_ratio - expected_modulus_ratio) < 0.01);
+    REQUIRE(std::abs(measured_modulus_ratio - expected_modulus_ratio) < 0.0001);
 }
 
 }  // namespace
@@ -171,7 +171,7 @@ TEST_CASE("Finite-Q shear response matches SPECFEM constitutive law", "[sls][fin
                                                           0.045591241967354604);
 
     const std::complex<double> measured_modulus_ratio =
-        harmonic_modulus_ratio(StrainMode::Shear, 0.0005, 18.0, tau_epsilon_mu_values_s);
+        harmonic_modulus_ratio(StrainMode::Shear, 1.0 / 1800.0, 18.0, tau_epsilon_mu_values_s);
     require_expected_modulus(measured_modulus_ratio, expected_modulus_ratio);
 }
 
@@ -180,8 +180,8 @@ TEST_CASE("Finite-Q bulk response matches SPECFEM constitutive law", "[sls][fini
         0.281966668348107, 0.03607809663879578, 0.005638875613224546};
     constexpr std::complex<double> expected_modulus_ratio(0.8577820965570316, 0.08480056515766467);
 
-    const std::complex<double> measured_modulus_ratio =
-        harmonic_modulus_ratio(StrainMode::Volumetric, 0.0005, 18.0, tau_epsilon_kappa_values_s);
+    const std::complex<double> measured_modulus_ratio = harmonic_modulus_ratio(
+        StrainMode::Volumetric, 1.0 / 1800.0, 18.0, tau_epsilon_kappa_values_s);
     require_expected_modulus(measured_modulus_ratio, expected_modulus_ratio);
 }
 
@@ -192,12 +192,14 @@ TEST_CASE("Finite-Q response is stable under timestep refinement", "[sls][finite
                                                           0.045591241967354604);
 
     const std::complex<double> coarse =
-        harmonic_modulus_ratio(StrainMode::Shear, 0.0005, 18.0, tau_epsilon_mu_values_s);
+        harmonic_modulus_ratio(StrainMode::Shear, 1.0 / 1800.0, 18.0, tau_epsilon_mu_values_s);
     const std::complex<double> refined =
-        harmonic_modulus_ratio(StrainMode::Shear, 0.00025, 18.0, tau_epsilon_mu_values_s);
+        harmonic_modulus_ratio(StrainMode::Shear, 1.0 / 3600.0, 18.0, tau_epsilon_mu_values_s);
 
     INFO("coarse modulus ratio = " << coarse);
     INFO("refined modulus ratio = " << refined);
-    REQUIRE(std::abs(refined - coarse) < 0.003);
-    REQUIRE(std::abs(refined - expected_modulus_ratio) < 0.005);
+    const double error_ratio =
+        std::abs(coarse - expected_modulus_ratio) / std::abs(refined - expected_modulus_ratio);
+    REQUIRE(error_ratio > 3.9);
+    REQUIRE(error_ratio < 4.1);
 }

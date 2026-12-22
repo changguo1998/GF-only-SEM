@@ -81,30 +81,13 @@ void compute_element_residual(int n_elem, const double* dxi_dx, const double* ja
                             sigma[l][l] += lambda * eps_kk;
                         }
 
-                        // === Step B: subtract old deviatoric and bulk memory ===
+                        // === Step B: update and subtract deviatoric and bulk memory ===
                         if (has_attenuation && rmemory_sls != nullptr) {
                             const double dev_xx = eps[0][0] - eps_kk / 3.0;
                             const double dev_yy = eps[1][1] - eps_kk / 3.0;
                             const double current_strain[SLS::VOIGT_COMPONENTS] = {
                                 dev_xx, dev_yy, eps_kk, eps[0][1], eps[0][2], eps[1][2]};
 
-                            double memory_sum[SLS::VOIGT_COMPONENTS] = {};
-                            for (int mechanism = 0; mechanism < SLS::N_SLS; ++mechanism) {
-                                for (int component = 0; component < SLS::VOIGT_COMPONENTS;
-                                     ++component) {
-                                    memory_sum[component] += rmemory_sls[SLS::sls_memory_offset(
-                                        global_node, mechanism, component)];
-                                }
-                            }
-                            sigma[0][0] -= memory_sum[SLS::DEVIATORIC_XX] + memory_sum[SLS::TRACE];
-                            sigma[1][1] -= memory_sum[SLS::DEVIATORIC_YY] + memory_sum[SLS::TRACE];
-                            sigma[2][2] += memory_sum[SLS::DEVIATORIC_XX] +
-                                           memory_sum[SLS::DEVIATORIC_YY] - memory_sum[SLS::TRACE];
-                            sigma[0][1] -= memory_sum[SLS::XY];
-                            sigma[0][2] -= memory_sum[SLS::XZ];
-                            sigma[1][2] -= memory_sum[SLS::YZ];
-
-                            // === Step C: update memory from previous/current strain ===
                             const double kappa = lambda + 2.0 * mu / 3.0;
                             for (int mechanism = 0; mechanism < SLS::N_SLS; ++mechanism) {
                                 const double decay =
@@ -151,6 +134,23 @@ void compute_element_residual(int n_elem, const double* dxi_dx, const double* ja
                                     kappa *
                                         (kappa_previous * previous_trace + kappa_current * eps_kk);
                             }
+
+                            // Use memory at the same time level as the elastic stress.
+                            double memory_sum[SLS::VOIGT_COMPONENTS] = {};
+                            for (int mechanism = 0; mechanism < SLS::N_SLS; ++mechanism) {
+                                for (int component = 0; component < SLS::VOIGT_COMPONENTS;
+                                     ++component) {
+                                    memory_sum[component] += rmemory_sls[SLS::sls_memory_offset(
+                                        global_node, mechanism, component)];
+                                }
+                            }
+                            sigma[0][0] -= memory_sum[SLS::DEVIATORIC_XX] + memory_sum[SLS::TRACE];
+                            sigma[1][1] -= memory_sum[SLS::DEVIATORIC_YY] + memory_sum[SLS::TRACE];
+                            sigma[2][2] += memory_sum[SLS::DEVIATORIC_XX] +
+                                           memory_sum[SLS::DEVIATORIC_YY] - memory_sum[SLS::TRACE];
+                            sigma[0][1] -= memory_sum[SLS::XY];
+                            sigma[0][2] -= memory_sum[SLS::XZ];
+                            sigma[1][2] -= memory_sum[SLS::YZ];
 
                             for (int component = 0; component < SLS::VOIGT_COMPONENTS;
                                  ++component) {

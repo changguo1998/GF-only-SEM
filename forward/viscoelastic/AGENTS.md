@@ -20,8 +20,7 @@ element kernel instead of the elastic one.
 - **Infrastructure**: `libgf_shared` from `forward/share/` (solver, assembly,
   I/O, exchange, Newmark, C-PML, Newmark, restart, recording)
 - **Element kernel**: `src/element_cpu.cpp` — calls 5 shared `kernel_helpers`
-  functions, computes elastic trial stress, subtracts the previous SLS memory,
-  then updates deviatoric and bulk memory from previous/current strain
+  functions. 用前后两步的应变更新偏量与体积记忆变量，再从当前步弹性应力中扣除当前步记忆项。
 - **CUDA kernel**: `src/element_cuda.cu` — same logic as CPU, `__device__`
   helpers from `kernel_helpers.cuh`, `atomicAdd` for residual scatter
 - **Solver**: `src/solver.cpp` — thin wrapper: `run_viscoelastic_forward()`
