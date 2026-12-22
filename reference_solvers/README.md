@@ -30,4 +30,4 @@ OPENBLAS_NUM_THREADS=1 reference_solvers/.venv/bin/python -B reference_solvers/t
 | 4 | 原 PyFK 模式，归档分层首点 | 修改前后相对归档波形的 L2 均为 0 |
 | 5 | 双层有限 Q 插层检查 | 分层参数复制正确，输出有限且非零 |
 
-原 SeisCL 对 1024 点震源的速度幅值为 Stokes 解的 1024 倍，新入口取消额外倍数。波形误差只记录。上述结果未验证有限 Q 传播精度，也未重算 LOH.3。
+原 SeisCL 对 1024 点震源的速度幅值为 Stokes 解的 1024 倍，新入口取消额外倍数。波形误差只记录。后续[有限 Q 传播对照](../results/sls/README.md)包含 LOH.3 点力版。
