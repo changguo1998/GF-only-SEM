@@ -1,0 +1,91 @@
+diff --git a/SeisCL/analytical/viscoelastic.py b/SeisCL/analytical/viscoelastic.py
+index aa4c384..a198cf4 100644
+--- a/SeisCL/analytical/viscoelastic.py
++++ b/SeisCL/analytical/viscoelastic.py
+@@ -138,7 +138,45 @@ def viscoelastic_2D(vp, vs, rho, taup, taus, f0, fl, dt, rec_pos, src):
+ 
+     return vx, vz
+ 
+-def viscoelastic_3D(vp, vs, rho, taup, taus, f0, fl, dt, rec_pos, src):
++def sls_moduli(vp, vs, rho, f_ref, times, omega):
++    """Return P and shear moduli at angular frequency omega (SI units)."""
++    values = np.asarray(times, dtype=float)
++    if (values.ndim != 2 or values.shape[0] != 3 or not values.shape[1]
++            or not np.all(np.isfinite(values)) or np.any(values <= 0)
++            or np.any(values[1:] < values[0]) or not np.isfinite(f_ref) or f_ref <= 0):
++        raise ValueError("Expected positive stress, shear and bulk times and reference Hz")
++    stress, shear, bulk = values
++
++    def modulus(reference, strain):
++        ratio = strain / stress
++        weights = (ratio - 1) / ratio.sum()
++        anchor = 1 - np.sum(weights / (1 + (2 * np.pi * f_ref * stress)**2))
++        return reference * (1 - np.sum(weights / (1 + 1j * omega * stress))) / anchor
++
++    mu = modulus(rho * vs**2, shear)
++    kappa = modulus(rho * (vp**2 - 4 * vs**2 / 3), bulk)
++    return kappa + 4 * mu / 3, mu
++
++
++def sls_3d(vp, vs, rho, f_ref, times, dt, offsets, force, axis=2,
++           field="velocity", padding=2):
++    """Sampled point force in N; return [time, station, xyz] in SI units."""
++    force = np.asarray(force, dtype=float)
++    offsets = np.asarray(offsets, dtype=float)
++    if (axis not in (0, 1, 2) or field not in ("velocity", "displacement")
++            or not isinstance(padding, int) or padding < 2 or dt <= 0
++            or force.ndim != 1 or force.size < 2 or offsets.ndim != 2
++            or offsets.shape[1] != 3 or np.any(np.linalg.norm(offsets, axis=1) == 0)):
++        raise ValueError("Invalid point force, offset, field or padding")
++    order = [i for i in range(3) if i != axis] + [axis]
++    length = padding * len(force)
++    signal = np.pad(force, (0, length + length % 2 - len(force)))
++    result = viscoelastic_3D(vp, vs, rho, 0, 0, f_ref, np.empty(0), dt,
++                             offsets[:, order], signal, times, field)
++    return np.stack(result, axis=-1)[:len(force), :, np.argsort(order)]
++
++
++def viscoelastic_3D(vp, vs, rho, taup, taus, f0, fl, dt, rec_pos, src, times=None, field="velocity"):
+     """
+     Analytic solution for a point force in the z direction in an infinite 3D
+     homogeneous space
+@@ -181,8 +219,10 @@ def viscoelastic_3D(vp, vs, rho, taup, taus, f0, fl, dt, rec_pos, src):
+ 
+     for ii in range(1, nt//2):
+ 
+-        nu, mu = complex_modulus(vp, vs, rho, taup, taus,
+-                                 omegaL, omega[ii], omega0)
++        if times is None:
++            nu, mu = complex_modulus(vp, vs, rho, taup, taus, omegaL, omega[ii], omega0)
++        else:
++            nu, mu = sls_moduli(vp, vs, rho, f0, times, omega[ii])
+ 
+         kp = omega[ii] / np.sqrt(nu / rho)
+         ks = omega[ii] / np.sqrt(mu / rho)
+@@ -227,11 +267,26 @@ def viscoelastic_3D(vp, vs, rho, taup, taus, f0, fl, dt, rec_pos, src):
+                                 ) * 1j * omega[ii]
+ 
+ 
++    if times is not None and field == "displacement":
++        # Static Kelvin tensor at DC; the Nyquist bin stays suppressed.
++        nu, mu = sls_moduli(vp, vs, rho, f0, times, 0)
++        for jj, position in enumerate(rec_pos):
++            radius = np.linalg.norm(position)
++            direction = position / radius
++            static = ((1 / mu + 1 / nu) * np.eye(3)[2]
++                      + (1 / mu - 1 / nu) * direction * direction[2])
++            Vx[0, jj], Vy[0, jj], Vz[0, jj] = F[0] * static / (8 * np.pi * radius)
++        for spectrum in (Vx, Vy, Vz):
++            spectrum[1:nt//2] /= 1j * omega[1:nt//2, None]
++
+     for ii in range(1, nt // 2):
+         Vx[-ii, :] = np.conj(Vx[ii, :])
+         Vy[-ii, :] = np.conj(Vy[ii, :])
+         Vz[-ii, :] = np.conj(Vz[ii, :])
+ 
++    if times is not None:
++        return tuple(np.fft.ifft(v, axis=0).real for v in (Vx, Vy, Vz))
++
+     vx = nt * np.fft.ifft(Vx, axis=0)
+     vy = nt * np.fft.ifft(Vy, axis=0)
+     vz = nt * np.fft.ifft(Vz, axis=0)

@@ -1,0 +1,237 @@
+diff --git a/pyfk/config/config.py b/pyfk/config/config.py
+index 433671e..ff7c646 100644
+--- a/pyfk/config/config.py
++++ b/pyfk/config/config.py
+@@ -428,7 +428,7 @@ class Config(object):
+                  updn: str = "all",
+                  samples_before_first_arrival: int = 50,
+                  suppression_sigma: float = 2.,
+-                 cuda: bool = False) -> None:
++                 cuda: bool = False, sls_times=None, sls_reference_hz=None) -> None:
+         """
+         The configuration class used in generating Green's function and the synthetic waveform.
+ 
+@@ -576,6 +576,13 @@ class Config(object):
+         self.source = source
+         # use copy since the model will be modified
+         self.model = copy(model)
++        self.sls_times = None
++        self.sls_reference_hz = sls_reference_hz
++        if sls_times is not None:
++            self.sls_times = np.array(sls_times, dtype=float, copy=True)
++            if (self.sls_times.ndim != 3 or len(self.sls_times) != len(model.th)
++                    or sls_reference_hz is None or model.flattening):
++                raise ValueError("SLS requires one time array per original flat layer and reference Hz")
+         self._couple_model_and_source()
+ 
+     def _couple_model_and_source(self) -> None:
+@@ -617,6 +624,8 @@ class Config(object):
+             return idep
+         dd = searching_depth - depth
+         self.model.add_layer(dd, idep)
++        if self.sls_times is not None:
++            self.sls_times = np.insert(self.sls_times, idep, self.sls_times[idep], axis=0)
+         if self.model.th[0] < 0:
+             self.source.sdep -= self.model.th[0]
+             self.rdep -= self.model.th[0]
+diff --git a/pyfk/gf/gf.py b/pyfk/gf/gf.py
+index a12baa5..11bb65d 100644
+--- a/pyfk/gf/gf.py
++++ b/pyfk/gf/gf.py
+@@ -328,6 +328,16 @@ def waveform_integration(
+     }
+ 
+     PYFK_USE_CUDA = os.getenv("PYFK_USE_CUDA", "")
++    sls = np.empty((0, 0, 3), dtype=complex)
++    if config.sls_times is not None:
++        from pyfk.gf.sls import moduli
++        if config.cuda or PYFK_USE_CUDA == "1" or not dynamic or config.source.srcType != "sf":
++            raise ValueError("SLS requires dynamic CPU point forces")
++        times = config.sls_times[::-1] if flip else config.sls_times
++        omega = np.arange(wc1 - 1, nfft2) * dw - 1j * sigma
++        longitudinal, shear = moduli(model, times, config.sls_reference_hz, omega)
++        numerator = omega[:, None]**2 * model.rh
++        sls = np.stack((numerator / longitudinal, numerator / shear, shear), axis=-1)
+     if config.cuda == True or PYFK_USE_CUDA == "1":
+         from pyfk.gf.cuda.waveform_integration_cuda import \
+             _waveform_integration as _waveform_integration_cuda
+@@ -393,5 +403,5 @@ def waveform_integration(
+             updn_mapper[config.updn],
+             EPSILON,
+             sigma,
+-            sum_waveform)
++            sum_waveform, sls)
+     return sum_waveform
+diff --git a/pyfk/gf/waveform_integration.pyx b/pyfk/gf/waveform_integration.pyx
+index 4ce15e0..ebd26f2 100644
+--- a/pyfk/gf/waveform_integration.pyx
++++ b/pyfk/gf/waveform_integration.pyx
+@@ -56,7 +56,9 @@ def _waveform_integration(
+         updn,
+         epsilon,
+         sigma,
+-        sum_waveform):
++        sum_waveform, sls):
++    if sls.shape != (0, 0, 3) and sls.shape != (nfft2-wc1+1, len(thickness), 3):
++        raise ValueError("Invalid SLS frequency table")
+     sig_on()
+     _waveform_integration_sigin(
+         nfft2,
+@@ -87,7 +89,7 @@ def _waveform_integration(
+         updn,
+         epsilon,
+         sigma,
+-        sum_waveform)
++        sum_waveform, sls)
+     sig_off()
+ 
+ 
+@@ -96,7 +98,7 @@ cdef void _waveform_integration_sigin(int nfft2, double dw, double pmin, double
+                                       double[:] vs, double[:] vp, double[:] qs, double[:] qp,
+                                       bint flip, double filter_const, bint dynamic, int wc2, double[:] t0, int src_type,
+                                       double taper, int wc, double[:] mu, double[:] thickness, double[:, :] si,
+-                                      int src_layer, int rcv_layer, int updn, double epsilon, double sigma, double complex[:, :, :] sum_waveform):
++                                      int src_layer, int rcv_layer, int updn, double epsilon, double sigma, double complex[:, :, :] sum_waveform, double complex[:, :, :] sls):
+     # * init mpi
+     # mpi.MPI_Init(NULL,NULL)
+     cdef int size = 1, rank = 0
+@@ -149,7 +151,7 @@ cdef void _waveform_integration_sigin(int nfft2, double dw, double pmin, double
+         kc2 = kc**2
+         omega = ik * dw
+         w = omega - sigma * 1j
+-        att = clog(w / (2 * pi)) / pi + 0.5j
++        att = 0 if sls.shape[0] else clog(w / (2 * pi)) / pi + 0.5j
+         k = omega * pmin + 0.5 * dk
+         n = int(((kc2 + (pmax * omega)**2)**0.5 - k) / dk)
+         n_list_each_rank[ik-wc1+1] = n
+@@ -157,6 +159,10 @@ cdef void _waveform_integration_sigin(int nfft2, double dw, double pmin, double
+         # n_list_accumulate[ik-wc1+1] = n_total
+         # fill in values
+         for idep in range(len(thickness)):
++            if sls.shape[0]:
++                kp_list_each_rank[ik-wc1+1, idep] = sls[ik-wc1+1, idep, 0]
++                ks_list_each_rank[ik-wc1+1, idep] = sls[ik-wc1+1, idep, 1]
++                continue
+             kp_list_each_rank[ik-wc1+1, idep] = (w /
+                                                  (vp[idep] * (1. + att / qp[idep])))**2
+             ks_list_each_rank[ik-wc1+1, idep] = (w /
+@@ -209,7 +215,7 @@ cdef void _waveform_integration_sigin(int nfft2, double dw, double pmin, double
+             zzz,
+             sss,
+             temppp,
+-            mu,
++            mu, sls, ik-wc1+1,
+             si,
+             thickness,
+             src_type,
+@@ -278,7 +284,7 @@ cdef void _waveform_integration_sigin(int nfft2, double dw, double pmin, double
+ cdef void kernel(double k, double complex[:, ::1] u, double complex[::1] kp, double complex[::1] ks,
+                  double complex[:, ::1] aaa, double complex[:, ::1] bbb, double complex[:, ::1] ccc, double complex[::1] eee,
+                  double complex[::1] ggg, double complex[:, ::1] zzz, double complex[:, ::1] sss, double complex[:, ::1] temppp,
+-                 double[:] mu, double[:, :] si, double[:] thickness, int src_type, int src_layer, int rcv_layer,
++                 double[:] mu, double complex[:, :, :] sls, int frequency, double[:, :] si, double[:] thickness, int src_type, int src_layer, int rcv_layer,
+                  int updn, double epsilon,
+                  # temps
+                  double complex[::1] ggg_temp, double complex[:, ::1] zzz_temp, double complex[:, ::1] bbb_temp):
+@@ -319,7 +325,8 @@ cdef void kernel(double k, double complex[:, ::1] u, double complex[::1] kp, dou
+     # * init values used in the loop
+     cdef:
+         # for ilayer
+-        double kd, mu2
++        double kd
++        double complex mu2
+         double complex kka, kkb, r, ra, rb, r1
+         # else
+         double complex Ca, Ya, Xa, Cb, Yb, Xb
+@@ -331,7 +338,7 @@ cdef void kernel(double k, double complex[:, ::1] u, double complex[::1] kp, dou
+         kkb = ks[ilayer] / (k**2)
+         r = 2. / kkb
+         kd = k * thickness[ilayer]
+-        mu2 = 2. * mu[ilayer]
++        mu2 = 2. * (sls[frequency, ilayer, 2] if sls.shape[0] else mu[ilayer])
+         ra = csqrt(1. - kka)
+         rb = csqrt(1. - kkb)
+         r1 = 1. - 1. / r
+@@ -458,7 +465,7 @@ cdef inline(double complex, double complex, double complex, double) sh_ch(double
+     x = x * a
+     return c, y, x, ex
+ 
+-cdef inline void initialG(double complex[::1] ggg, double complex r, double complex ra, double complex rb, double complex r1, double mu2):
++cdef inline void initialG(double complex[::1] ggg, double complex r, double complex ra, double complex rb, double complex r1, double complex mu2):
+     cdef double complex delta
+ 
+     delta = r * (1. - ra * rb) - 1.
+@@ -471,7 +478,7 @@ cdef inline void initialG(double complex[::1] ggg, double complex r, double comp
+     ggg[5] = -1.
+     ggg[6] = 2. / (rb * mu2)
+ 
+-cdef inline void eVector(double complex[::1] eee, double complex ra, double complex rb, double complex r1, double mu2):
++cdef inline void eVector(double complex[::1] eee, double complex ra, double complex rb, double complex r1, double complex mu2):
+     eee[0] = ra * rb - 1.
+     eee[1] = mu2 * rb * (1. - r1)
+     eee[2] = mu2 * (r1 - ra * rb)
+@@ -483,7 +490,7 @@ cdef inline void eVector(double complex[::1] eee, double complex ra, double comp
+ 
+ cdef inline void compoundMatrix(double complex[:, ::1] ccc, double complex Ca, double complex Ya, double complex Xa, double complex Cb,
+                                 double complex Yb, double complex Xb, double exa, double exb, double complex r, double complex r1,
+-                                double complex r2, double complex r3, double mu2):
++                                double complex r2, double complex r3, double complex mu2):
+     cdef:
+         double complex CaCb, CaYb, CaXb, XaCb, XaXb, YaCb, YaYb
+         double ex
+@@ -554,7 +561,7 @@ cdef inline void propagateG(double complex[::1] ggg, double complex[:, ::1] ccc,
+ 
+ 
+ cdef inline void separatS(double complex[:, ::1] sss, int updn, int src_type, double complex ra, double complex rb,
+-                          double complex r, double mu2, double complex[:, ::1] temppp, double complex r1, double[:, :] si):
++                          double complex r, double complex mu2, double complex[:, ::1] temppp, double complex r1, double[:, :] si):
+     cdef:
+         int isrc_type
+         double complex ra1, rb1, dum, temp_sh
+@@ -630,7 +637,7 @@ cdef inline void initialZ(double complex[:, ::1] zzz, double complex[::1] ggg, d
+ 
+ 
+ cdef inline void haskellMatrix(double complex[:, ::1] aaa, double complex Ca, double complex Ya, double complex Xa, double complex Cb,
+-                               double complex Yb, double complex Xb, double exa, double exb, double complex r, double complex r1,  double mu2):
++                               double complex Yb, double complex Xb, double exa, double exb, double complex r, double complex r1,  double complex mu2):
+     Ca = Ca * exb
+     Xa = Xa * exb
+     Ya = Ya * exb
+diff --git a/pyfk/gf/sls.py b/pyfk/gf/sls.py
+new file mode 100644
+index 0000000..a045ad5
+--- /dev/null
++++ b/pyfk/gf/sls.py
+@@ -0,0 +1,32 @@
++"""Layer-wise GSLS on the damped FK integration contour."""
++
++import numpy as np
++
++
++def moduli(model, times, anchor_hz, omega):
++    values = np.asarray(times, dtype=float)
++    if (
++        values.ndim != 3
++        or values.shape[:2] != (len(model.th), 3)
++        or not values.shape[2]
++        or not np.all(np.isfinite(values))
++        or np.any(values <= 0)
++        or np.any(values[:, 1:] < values[:, :1])
++        or not np.isfinite(anchor_hz)
++        or anchor_hz <= 0
++    ):
++        raise ValueError("Expected [layer, stress/shear/bulk, mechanism] times and reference Hz")
++    stress = values[:, 0]
++    contrast = values[:, 1:] / stress[:, None, :] - 1
++
++    def response(frequency):
++        argument = 1j * np.atleast_1d(frequency)[:, None, None] * stress
++        return 1 + np.mean(contrast * (argument / (1 + argument))[:, :, None, :], axis=-1)
++
++    factors = response(omega) / response(2 * np.pi * anchor_hz).real
++    shear = model.rh * model.vs**2
++    bulk = model.rh * model.vp**2 - 4 * shear / 3
++    if np.any(shear <= 0) or np.any(bulk <= 0):
++        raise ValueError("SLS requires solid layers with positive bulk and shear moduli")
++    mu = shear * factors[:, :, 0]
++    return bulk * factors[:, :, 1] + 4 * mu / 3, mu
