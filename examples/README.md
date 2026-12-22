@@ -13,7 +13,7 @@ End-to-end computation examples for gf-calculation.
    同名运行目录已存在时停止，重算前需移走该目录。旧版对比脚本仍按原路径读取。
 1. 既有的 `halfspace`、`layer`、`layer-shallow-source` 仍用无参数的
    `bash forward.sh`，后端在脚本中选择，输出在算例目录。纯 C++ 地表震源只支持
-   CUDA，输出直接位于 `build-forward-cuda/`。周期平面波仅支持配置检查。
+   CUDA，输出直接位于 `build-forward-cuda/`。周期平面波支持单进程 CPU、MPI 和单卡 CUDA。
 1. 常规算例依次执行三个力方向。有限 Q 横波只执行 y 方向，分别生成弹性和黏弹性波场。
    [专项算例](forward-benchmarks/README.md)按对照设计选择方向。正演入口不执行格林函数提取或理论对比。
 

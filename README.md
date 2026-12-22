@@ -138,7 +138,7 @@ Key fields: `polynomial_order`, `output_dt_s`, `total_duration_s`, `cfl_safety`,
 `tilex_elements`, `tiley_elements`, `stf_func(t_s)`, `vp_m_s`/`vs_m_s`/`density_kg_m3` callables.
 
 [正演对照设计](examples/README.md)说明如何选择全空间、半空间和分层算例。
-[专项正演脚本](examples/forward-benchmarks/README.md)支持五个点力算例，周期平面波仅支持配置检查。
+[专项正演脚本](examples/forward-benchmarks/README.md)支持五个点力算例，周期平面波支持单进程 CPU、MPI 和单卡 CUDA。
 
 ## Design Highlights
 

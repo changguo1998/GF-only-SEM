@@ -632,6 +632,17 @@ ConfigData read_config(const std::string& path) {
 
         read_attr_string(sim_grp, "title", cfg.title);
 
+        if (read_attr_int(sim_grp, "periodic_mode", cfg.periodic_mode)) {
+            if (!cfg.periodic_mode ||
+                !read_attr_double(sim_grp, "periodic_length_m", cfg.periodic_length_m) ||
+                !read_attr_double(sim_grp, "periodic_amplitude_m", cfg.periodic_amplitude_m) ||
+                !read_attr_int(sim_grp, "periodic_component", cfg.periodic_component) ||
+                !read_attr_int(sim_grp, "periodic_ranks", cfg.periodic_ranks) ||
+                !(cfg.periodic_length_m > 0 && cfg.periodic_amplitude_m > 0) ||
+                cfg.periodic_component < 0 || cfg.periodic_component > 2) {
+                throw std::runtime_error("Invalid periodic wave parameters");
+            }
+        }
         int poly_order = 0;
         if (read_attr_int(sim_grp, "polynomial_order", poly_order) && poly_order > 0) {
             cfg.polynomial_order = poly_order;
@@ -720,6 +731,13 @@ ConfigData read_config(const std::string& path) {
             cfg.zmin = zmin[0];
         if (!zmax.empty())
             cfg.zmax = zmax[0];
+    }
+
+    if (cfg.periodic_mode) {
+        if (H5Lexists(fid, "/source", H5P_DEFAULT) > 0 || !(cfg.solver_dt > 0) ||
+            cfg.snapshot_stride < 1 || cfg.nsteps < 2)
+            throw std::runtime_error("Periodic waves require valid timing and no source");
+        return cfg;
     }
 
     // Source data: new schema stores datasets/attrs under /source; keep legacy fallback.

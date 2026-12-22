@@ -770,7 +770,8 @@ CudaDeviceState cuda_allocate_state(
     int D_bytes = ngll * ngll * sizeof(double);
     alloc_d(state.d_D, D_bytes);
     alloc_d(state.d_weights, ngll * sizeof(double));
-    alloc_d(state.d_src_elem_offsets, state.n_src_cell * sizeof(int));
+    if (state.n_src_cell > 0)
+        alloc_d(state.d_src_elem_offsets, state.n_src_cell * sizeof(int));
 
     upload(state.d_mass, mass.data(), state.n_total_nodes * sizeof(double));
     upload(state.d_pml, pml_damping.data(), state.n_total_nodes * sizeof(double));
@@ -781,7 +782,8 @@ CudaDeviceState cuda_allocate_state(
     upload(state.d_D, h_D, D_bytes);
     upload(state.d_weights, h_weights, ngll * sizeof(double));
 
-    GF_CUDA_CHECK(cudaMemset(state.d_src_elem_offsets, 0, state.n_src_cell * sizeof(int)));
+    if (state.n_src_cell > 0)
+        GF_CUDA_CHECK(cudaMemset(state.d_src_elem_offsets, 0, state.n_src_cell * sizeof(int)));
 
     if (state.use_global_dof) {
         // --- Global DOF arrays ---

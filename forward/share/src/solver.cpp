@@ -265,6 +265,14 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
         // === Read config (all ranks read same file) ===
         auto t_io = std::chrono::steady_clock::now();
         ConfigData cfg = read_config(config_path);
+        const bool periodic = cfg.periodic_mode != 0;
+        if (periodic && (cfg.periodic_ranks != nprocs || eff_nprocs != nprocs))
+            throw std::runtime_error("Periodic MPI rank count must match the partition count");
+#ifndef DEBUG
+        if (cfg.periodic_mode)
+            throw std::runtime_error("Periodic verification requires a DEBUG full-field build");
+#endif
+
         int ngll = cfg.polynomial_order + 1;
         auto io_elapsed =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - t_io).count();
@@ -499,8 +507,9 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
             for (int si = 0; si < cfg.n_src_cell; ++si) {
                 src_offsets[si] = src_elem_to_local[si];
             }
-            GF_CUDA_CHECK(cudaMemcpy(gpu_state.d_src_elem_offsets, src_offsets.data(),
-                                     cfg.n_src_cell * sizeof(int), cudaMemcpyHostToDevice));
+            if (cfg.n_src_cell > 0)
+                GF_CUDA_CHECK(cudaMemcpy(gpu_state.d_src_elem_offsets, src_offsets.data(),
+                                         cfg.n_src_cell * sizeof(int), cudaMemcpyHostToDevice));
         }
 #endif
 
@@ -585,15 +594,37 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
         // === Newmark parameters ===
         double beta = 0.0;  // explicit central difference
         double gamma = 0.5;
-        double solver_dt = cfg.solver_dt;
+        if (periodic) {
+            if (!use_global_dof || part.has_cpml || part.has_attenuation ||
+                direction[0] != "xyz"[cfg.periodic_component] ||
+                part.coords.size() != static_cast<size_t>(n_local_cell_dof) ||
+                part.vp.size() != part.local_cell2rank_node.size() ||
+                part.vs.size() != part.vp.size() ||
+                std::any_of(part.pml_damping.begin(), part.pml_damping.end(),
+                            [](double damping) { return damping != 0; }))
+                throw std::runtime_error("Incompatible periodic partition or direction");
+
+            const double wavenumber =
+                2 * std::acos(-1.0) * cfg.periodic_mode / cfg.periodic_length_m;
+            const double speed = cfg.periodic_component == 0 ? part.vp.front() : part.vs.front();
+            const double frequency_rad_s = speed * std::abs(wavenumber);
+            for (size_t node = 0; node < part.local_cell2rank_node.size(); ++node) {
+                const auto index = 3 * part.local_cell2rank_node[node] + cfg.periodic_component;
+                const double phase =
+                    wavenumber * std::fmod(part.coords[3 * node], cfg.periodic_length_m);
+                displacement.at(index) = cfg.periodic_amplitude_m * std::cos(phase);
+                velocity.at(index) = cfg.periodic_amplitude_m * frequency_rad_s * std::sin(phase);
+            }
+        }
 
         // === Timing ===
         auto t_start = std::chrono::steady_clock::now();
 
-        int n_snapshots = cfg.nsteps / cfg.snapshot_stride;
-        logger.info("  snapshots: " + std::to_string(n_snapshots) +
-                    " (stride=" + std::to_string(cfg.snapshot_stride) + ")" +
-                    "  total sim time: " + std::to_string(cfg.nsteps * cfg.solver_dt) + " s");
+        int n_snapshots = periodic ? 1 + (cfg.nsteps - 1) / cfg.snapshot_stride
+                                   : cfg.nsteps / cfg.snapshot_stride;
+        logger.info("  snapshots: " + std::to_string(n_snapshots) + " (stride=" +
+                    std::to_string(cfg.snapshot_stride) + ")" + "  total sim time: " +
+                    std::to_string((cfg.nsteps - int(periodic)) * cfg.solver_dt) + " s");
 
         // === Initialize restart writer ===
         int restart_stride = 0;
@@ -673,13 +704,15 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
 #ifdef GF_WITH_CUDA
         cuda_upload_cpml_data(gpu_state, part, n_node);
         cuda_upload_sls_data(gpu_state, part, n_node);
-        if (start_step > 0) {
+        if (start_step > 0 || periodic) {
             cuda_copy_state_from_host(gpu_state, displacement, velocity, acceleration);
         }
         GF_CUDA_PROFILE_CREATE(cuda_step_profile, profile);
 #endif
         GF_PROFILE_ACCUMULATE(profile.setup_s, setup_start);
         for (int step = start_step; step < cfg.nsteps; ++step) {
+            // A zero-length Newmark step assembles acceleration from the initial field.
+            const double solver_dt = periodic && step == 0 ? 0.0 : cfg.solver_dt;
 #ifdef GF_WITH_CUDA
             // === GPU-native path (single-GPU, no MPI) ===
             // All state vectors live on device. Only copy for I/O.

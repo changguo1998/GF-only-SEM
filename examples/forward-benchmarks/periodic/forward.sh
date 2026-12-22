@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eo pipefail
 case_dir=$(cd "$(dirname "$0")" && pwd)
-"${CXX:-c++}" -std=c++17 -fsyntax-only -I"$case_dir/../../../preprocess/include" \
-    "$case_dir/config_user.cpp"
-if [[ ${1:-} == --check ]]; then exit 0; fi
-echo "Periodic boundaries, plane-wave initial fields and prescribed time steps are unsupported." >&2
-exit 2
+root=$(cd "$case_dir/../../.." && pwd)
+if [[ ${1:-} == --check ]]; then
+    exec "${CXX:-c++}" -std=c++17 -fsyntax-only -I"$root/preprocess/include" "$case_dir/config_user.cpp"
+fi
+source "$root/scripts/env.sh"
+mkdir -p "$root/tmp"
+work=$(mktemp -d "$root/tmp/periodic.XXXXXXXX")
+echo "Output: $work"
+cd "$work"
+"${CXX:-c++}" -std=c++17 -I"$root/preprocess/include" "$case_dir/config_user.cpp" -o parameters
+if [[ ${1:-} == --smoke ]]; then
+    PYTHONPATH="$root" python "$case_dir/check.py" --smoke
+    exit 0
+fi
+PYTHONPATH="$root" python "$case_dir/run.py" "$@"

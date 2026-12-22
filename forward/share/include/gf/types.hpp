@@ -126,6 +126,11 @@ struct NewmarkParams {
 
 // --- Simulation configuration (from config.h5) ---
 struct ConfigData {
+    int periodic_mode = 0;
+    double periodic_length_m = 0.0;
+    double periodic_amplitude_m = 0.0;
+    int periodic_component = 0;
+    int periodic_ranks = 1;
     std::string title;
     int polynomial_order = 0;
     double solver_dt = 0.0;    // Solver timestep for Newmark loop
