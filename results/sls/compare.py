@@ -18,30 +18,22 @@ import viscoelastic as cl
 from fk_model import predict
 
 from examples.layer import reference
-from preprocess.attenuation import compute_tau_from_q
 
 FULL_SPACE = ("shear", "bulk", "joint", "bulk_wide", "joint_wide")
 
 
 def load(name, archived=False):
-    if not archived and name != "loh3":
+    if not archived:
         return dict(np.load(folder / f"{name}.npz"))
-    path = {"bulk": "finite-q-p", "shear": "finite-q-propagation", "loh3": "loh3"}[name]
-    source = folder.parent / "interface/loh3" if name == "loh3" else base / path / "viscoelastic"
-    axis = {"bulk": "x", "shear": "y", "loh3": "z"}[name]
+    path = {"bulk": "finite-q-p", "shear": "finite-q-propagation"}[name]
+    source = base / path / "viscoelastic"
+    axis = {"bulk": "x", "shear": "y"}[name]
     data = dict(np.load(source / f"{axis}.npz"))
     with h5py.File(source / "config.h5") as cfg:
         data.update(stf=cfg["source/stf_values"][:], stf_t=cfg["source/stf_t"][:])
-    if name == "loh3":
-        rows = []
-        for q in [40.0, 69.3]:
-            stress, strain = compute_tau_from_q(np.full((1, 1, 1, 1), q), 1, 3, 2.5)
-            rows.append(np.stack([item.ravel() for item in (stress, strain, stress)]))
-        data["times"] = np.array(rows)
-    else:
-        data["times"] = np.stack(
-            [data["tau_" + key] for key in ("sigma", "epsilon_mu", "epsilon_kappa")]
-        )[None]
+    data["times"] = np.stack(
+        [data["tau_" + key] for key in ("sigma", "epsilon_mu", "epsilon_kappa")]
+    )[None]
     return data
 
 

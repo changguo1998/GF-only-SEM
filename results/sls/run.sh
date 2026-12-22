@@ -9,7 +9,7 @@ for name in "$@"; do
     case "$name" in
         shear) direction=y ;;
         bulk|joint|bulk_wide|joint_wide) direction=x ;;
-        halfspace|layer) direction=z ;;
+        halfspace|layer|loh3) direction=z ;;
         *) exit 2 ;;
     esac
     work=$(mktemp -d "$root/tmp/sls/$name.XXXXXXXX")

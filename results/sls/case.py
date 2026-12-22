@@ -15,6 +15,8 @@ full = case in ("shear", "bulk", "joint")
 base = archive / ("finite-q-p/viscoelastic" if full else name + "/elastic")
 if case == "shear":
     base = root / "examples/finite-q-propagation"
+elif case == "loh3":
+    base = archive / "loh3/viscoelastic"
 if mode == "prepare":
     from preprocess import cli
 
@@ -25,7 +27,7 @@ if mode == "prepare":
             text += "\nq_mu=20.\n"
         if name.endswith("_wide"):
             text += "\nnx_elements, ny_elements, nz_elements = 36, 28, 28\nlx, ly, lz = 36000, 28000, 28000\nsource_x_m, source_y_m, source_z_m = 12500, 14500, 14500\ntilex_elements, tiley_elements = [26], [18]\nrecord_depth_max_m = 28000\n"
-    else:
+    elif name != "loh3":
         text += f"\nq_mu={shear}\nq_kappa=20.\nn_sls=3\nattenuation_reference_frequency_hz=1.\ntotal_duration_s=2.5\n"
     Path("config.py").write_text(text + "\nrestart_dt_s=0.\nstorage_limit_gb=320.\n")
     sys.path.insert(0, str(Path.cwd()))
@@ -52,7 +54,7 @@ else:
         )
     with h5py.File("model.h5") as model:
         cells = model["field/cell"]
-        rows = [0, len(cells["tau_sigma"]) - 1] if name == "layer" else [0]
+        rows = [0, len(cells["tau_sigma"]) - 1] if name in ("layer", "loh3") else [0]
         data["times"] = np.stack(
             [
                 cells["tau_" + key][rows].reshape(len(rows), -1, 3)[:, 0]
@@ -72,17 +74,21 @@ else:
             "joint": [[3000, 4000, 0], [5000, 0, 0], [0, 5000, 0]],
         }
         targets = src + np.array(offsets[case])
+    elif name == "loh3":
+        targets = np.load(base / "z.npz")["xyz"]
     else:
         targets = np.load(base / "z.npz")["xyz"][[0, 2, 4]]
     distance, index = cKDTree(xyz).query(targets)
     print("target offsets", distance, flush=True)
-    if full:
+    if full or name == "loh3":
         np.testing.assert_allclose(distance, 0, atol=1e-6)
     data["xyz"] = xyz[index]
     cell, inv = np.unique(index // 125, return_inverse=True)
+    field = "velocity" if name == "loh3" else "displacement"
     values = []
     for step in steps:
         with h5py.File(f"wavefields/{axis}/record_0_{step}.h5") as shot:
-            values.append(shot["displacement"][0, cell, :, :][inv, index % 125])
+            values.append(shot[field][0, cell, :, :][inv, index % 125])
     assert np.isfinite(values).all()
-    np.savez(folder / f"{name}.npz", displacement=values, **data)
+    data[field] = np.asarray(values)
+    np.savez(folder / f"{name}.npz", **data)
