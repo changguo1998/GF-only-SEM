@@ -1,5 +1,6 @@
 """Check surface waveforms directly against Lamb or PyFK."""
 
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -21,19 +22,27 @@ with h5py.File(folder / "config.h5") as cfg:
 if name.startswith("halfspace"):
     from examples.halfspace.reference_sampling import converged_displacement, sampled_displacement
 else:
+    from fk_model import loh_model, predict
+
     from examples.layer import reference
 
+    variant = os.environ.get("FK_VARIANT", "final")
+    if variant not in ("final", "coarse", "cutoff", "depth", "unaligned"):
+        raise ValueError(variant)
     if name.startswith("loh"):
-        reference.LAYER_MODEL = np.array(
-            [[1.0, 2.0, 4.0, 2.6, 1e9, 1e9], [0.0, 3.464, 6.0, 2.7, 1e9, 1e9]]
+        reference.LAYER_MODEL = loh_model(
+            runpy.run_path(str(folder / "config.py")), variant != "unaligned"
         )
-        if name == "loh3":
-            for row, q in zip(reference.LAYER_MODEL, (40, 69.3)):
-                row[4:] = [q, q * 0.75 * (row[2] / row[1]) ** 2]
-    if name.startswith("layered"):
+    elif (folder / "config.py").exists():
         reference.LAYER_MODEL = runpy.run_path(str(folder / "config.py"))["LAYER_MODEL"]
+    dt = 0.01 if variant == "coarse" else 0.005
+    if variant == "cutoff":
+        reference.KMAX *= 2
+    depths = [src[2]]
     if src[2] == 0:
-        src[2] = 1
+        depths = [80, 40, 20] if variant == "depth" else [40, 20, 10]
+    destination = folder if variant == "final" else root / "tmp" / "fk" / name / variant
+    destination.mkdir(parents=True, exist_ok=True)
 for index, xyz in enumerate(data["xyz"]):
     if len(sys.argv) > 2 and index != int(sys.argv[2]):
         continue
@@ -62,16 +71,7 @@ for index, xyz in enumerate(data["xyz"]):
         pred = ref[:, :, 2].copy()
         pred[:, :2] = ref[:, 0, 2, None] * offset / radius
     else:
-        dt = min(time[1], 0.01)
-        fine_t = np.arange(0, 10.24, dt)
-        impulse = reference.compute_green_tensor(src, xyz, fine_t)
-        signal = np.interp(fine_t, st, force, right=0)
-        fine_pred = np.stack(
-            [np.convolve(impulse[:, k, 2], signal)[: len(fine_t)] * dt for k in range(3)], axis=1
-        )
-        if name.startswith("loh"):
-            fine_pred = np.gradient(fine_pred, dt, axis=0)
-        pred = np.stack([np.interp(t, fine_t, c) for c in fine_pred.T], axis=1)
+        pred = predict(reference, src, xyz, t, st, force, name.startswith("loh"), dt, depths)
     obs = data["velocity" if name.startswith("loh") else "displacement"][: len(t), index].astype(
         float
     )
@@ -81,7 +81,7 @@ for index, xyz in enumerate(data["xyz"]):
     assert np.isfinite([scale, l2, corr]).all()
     print("RESULT", name, index, end, l2, scale, corr, flush=True)
     np.savez(
-        folder / f"reference-{index}.npz",
+        (folder if name.startswith("halfspace") else destination) / f"reference-{index}.npz",
         time_s=t,
         pred=pred,
         xyz=xyz,
@@ -92,6 +92,15 @@ for index, xyz in enumerate(data["xyz"]):
         **(
             {}
             if name.startswith("halfspace")
-            else dict(dk=reference.DK, suppression_sigma=reference.SUPPRESSION_SIGMA)
+            else dict(
+                dk=reference.DK,
+                suppression_sigma=reference.SUPPRESSION_SIGMA,
+                kmax=reference.KMAX,
+                dt_s=dt,
+                npt=round(10.24 / dt),
+                samples_before_first_arrival=round(1 / dt),
+                depths_m=depths,
+                layer_model=reference.LAYER_MODEL,
+            )
         ),
     )
