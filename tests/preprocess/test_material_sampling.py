@@ -98,3 +98,40 @@ def test_adaptive_refinement_at_nonlinear_jump():
     (field,) = sample_materials(coords, [nonlinear])
     np.testing.assert_array_equal(field[0], 1500)
     np.testing.assert_allclose(field[1], 3000 + 1000 * coords[1, ..., 2] ** 2, rtol=1e-9)
+
+
+def test_cpp_material_sampling_matches_python(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    compiler = shutil.which("c++")
+    if compiler is None:
+        pytest.skip("C++ compiler unavailable")
+    source = Path(__file__).with_name("material_sampling_probe.cpp")
+    binary = tmp_path / "probe"
+    include = source.parents[2] / "preprocess/cpp"
+    subprocess.run([compiler, "-std=c++17", "-I", include, source, "-o", binary], check=True)
+    coords = mesh()
+    coords[..., 2] += 0.25 * coords[..., 0] * coords[..., 1] + 0.5 * coords[..., 0]
+
+    def depth(p):
+        return p[:, 2] - 0.25 * p[:, 0] * p[:, 1] - 0.5 * p[:, 0]
+
+    expected = sample_materials(
+        coords,
+        [
+            lambda p: np.where(depth(p) <= 1e-6, 1500, 3000 + 1000 * depth(p) ** 2),
+            lambda p: np.where((p[:, 0] > 0) & (p[:, 1] > 0) & (depth(p) > 1e-6), 4000.0, 2000.0),
+            lambda p: 2500 + p[:, 0] + abs(p[:, 1]) + p[:, 2] ** 2,
+        ],
+    )
+    output = subprocess.run(
+        [binary],
+        input=gll_quadrature_points(4).tobytes() + coords.tobytes(),
+        capture_output=True,
+        check=True,
+    )
+    assert b"unresolved=0" in output.stderr
+    actual = np.frombuffer(output.stdout, dtype=np.float64).reshape(np.shape(expected))
+    np.testing.assert_allclose(actual, expected, rtol=1e-9, atol=0)

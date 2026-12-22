@@ -130,7 +130,7 @@ static void write_int64_1d(hid_t loc, const char* name, hsize_t n, const int64_t
 // GLL quadrature
 // -----------------------------------------------------------------------
 
-static void gll_quadrature(int N, std::vector<double>& pts, std::vector<double>& w) {
+void gll_quadrature(int N, std::vector<double>& pts, std::vector<double>& w) {
     int ngll = N + 1;
     pts.resize(ngll);
     w.resize(ngll);

@@ -33,6 +33,7 @@
 
 #ifdef GF_HAS_USER_MATERIAL
 #include "gf_material_user.h"
+#include "material_sampling.hpp"
 #endif
 
 /// C++ preprocessor stage 1: compute GLL geometry and model arrays.
@@ -111,6 +112,8 @@ static int run_main(int argc, char** argv) {
         z_arr[i] = gll_coords_local[i * 3 + 2];
     }
 
+    std::vector<hsize_t> coord_dims_local = gf::h5::get_dims(material_fid, "field/element/coords");
+
     // Evaluate user material model
     std::vector<double> vp_flat_local(n_points), vs_flat_local(n_points),
         density_flat_local(n_points);
@@ -119,8 +122,13 @@ static int run_main(int argc, char** argv) {
     gf::evaluate_density(n_points, x_arr.data(), y_arr.data(), z_arr.data(),
                          density_flat_local.data());
 
+    std::vector<double> nodes, weights;
+    gll_quadrature(static_cast<int>(coord_dims_local[1]) - 1, nodes, weights);
+    gf::sampling::correct_faces(
+        gll_coords_local, nodes, {gf::evaluate_vp, gf::evaluate_vs, gf::evaluate_density},
+        {vp_flat_local.data(), vs_flat_local.data(), density_flat_local.data()});
+
     // Shape is [n_cell, NGLL, NGLL, NGLL, 3] → field dims = first ndims-1
-    std::vector<hsize_t> coord_dims_local = gf::h5::get_dims(material_fid, "field/element/coords");
     std::vector<hsize_t> field_dims_local(coord_dims_local.begin(), coord_dims_local.end() - 1);
 
     gf::h5::write_double(material_fid, "field/element/vp", vp_flat_local, field_dims_local);
