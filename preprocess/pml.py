@@ -26,6 +26,7 @@ def compute_pml_damping(
     pml_thickness: dict[str, int],
     domain_bounds: dict[str, float],
     is_pml: npt.NDArray[np.bool_],
+    physical_widths: dict[str, float] | None = None,
 ) -> npt.NDArray[np.float64]:
     """Compute PML damping profile per GLL node (simplified ramp).
 
@@ -39,6 +40,7 @@ def compute_pml_damping(
         pml_thickness: Element count per face (str → int).
         domain_bounds: Dict {xmin, xmax, ymin, ymax, zmin, zmax}.
         is_pml:        Boolean flag per cell [n_cell].
+        physical_widths: Measured boundary widths for structured grids.
 
     Returns:
         damping: [n_cell, NGLL, NGLL, NGLL] scalar in [0, 1].
@@ -68,15 +70,12 @@ def compute_pml_damping(
         if thickness <= 0:
             continue
 
-        # PML physical width for this face (approximate)
-        domain_extent = (
-            domain_bounds[["xmax", "ymax", "zmax"][axis]]
-            - domain_bounds[["xmin", "ymin", "zmin"][axis]]
-        )
-        # Estimate element size along this axis
-        n_cells_approx = max(1, int(np.ceil(n_cell ** (1.0 / 3.0))))
-        cell_size = domain_extent / n_cells_approx
-        pml_width = thickness * cell_size
+        if physical_widths is None:
+            # Legacy estimate when no structured grid dimensions are available.
+            cell_count = max(1, int(np.ceil(n_cell ** (1.0 / 3.0))))
+            pml_width = thickness * abs(opp_val - bound_val) / cell_count
+        else:
+            pml_width = physical_widths[face_key]
 
         if pml_width <= 0:
             continue

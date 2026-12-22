@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "debug.hpp"
+#include "pml_widths.hpp"
 
 static const int MAX_STRIDE = 100;
 static constexpr int CPML_NPOWER = 2;
@@ -286,27 +287,15 @@ int stage2_main(int argc, char** argv) {
     int64_t nz_elements =
         (nx_elements > 0 && ny_elements > 0) ? n_cell / (nx_elements * ny_elements) : 0;
     if (vp_max > 0.0 && nx_elements > 0 && ny_elements > 0 && nz_elements > 0) {
-        double coordinate_min[3] = {std::numeric_limits<double>::infinity(),
-                                    std::numeric_limits<double>::infinity(),
-                                    std::numeric_limits<double>::infinity()};
-        double coordinate_max[3] = {-std::numeric_limits<double>::infinity(),
-                                    -std::numeric_limits<double>::infinity(),
-                                    -std::numeric_limits<double>::infinity()};
-        for (size_t index = 0; index < coords.size() / 3; ++index) {
-            for (int axis = 0; axis < 3; ++axis) {
-                coordinate_min[axis] = std::min(coordinate_min[axis], coords[index * 3 + axis]);
-                coordinate_max[axis] = std::max(coordinate_max[axis], coords[index * 3 + axis]);
-            }
-        }
-        double element_size[3] = {
-            (coordinate_max[0] - coordinate_min[0]) / nx_elements,
-            (coordinate_max[1] - coordinate_min[1]) / ny_elements,
-            (coordinate_max[2] - coordinate_min[2]) / nz_elements,
-        };
-        double damping_sum_max =
-            cpml_axis_damping_max(pml_xmin * element_size[0], pml_xmax * element_size[0], vp_max) +
-            cpml_axis_damping_max(pml_ymin * element_size[1], pml_ymax * element_size[1], vp_max) +
-            cpml_axis_damping_max(pml_zmin * element_size[2], pml_zmax * element_size[2], vp_max);
+        const auto widths =
+            physical_pml_widths(nx_elements, ny_elements, nz_elements,
+                                {pml_xmin, pml_xmax, pml_ymin, pml_ymax, pml_zmin, pml_zmax},
+                                ngll * ngll * ngll, [&](int64_t cell, int64_t node, int axis) {
+                                    return coords[(cell * ngll * ngll * ngll + node) * 3 + axis];
+                                });
+        double damping_sum_max = cpml_axis_damping_max(widths[0], widths[1], vp_max) +
+                                 cpml_axis_damping_max(widths[2], widths[3], vp_max) +
+                                 cpml_axis_damping_max(widths[4], widths[5], vp_max);
         if (damping_sum_max > 0.0)
             cpml_dt_limit = CPML_STABILITY_NUMBER / damping_sum_max;
     }

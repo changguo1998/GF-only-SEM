@@ -295,7 +295,10 @@ def step_pml(
     try:
         from preprocess.pml import compute_pml_damping
 
-        damping = compute_pml_damping(topology, coords, pml_thickness_cfg, domain_bounds, is_pml)
+        widths = _physical_pml_widths(config, coords) if nx * ny * nz == n_cell else None
+        damping = compute_pml_damping(
+            topology, coords, pml_thickness_cfg, domain_bounds, is_pml, widths
+        )
     except ImportError:
         damping = np.zeros((n_cell, n_gll, n_gll, n_gll), dtype=np.float64)
         logger.info("  pml.py not available — damping = 0")
@@ -322,15 +325,29 @@ def _physical_pml_widths(config: object, coords: np.ndarray) -> dict[str, float]
     ny_elements = int(getattr(config, "ny_elements", 1))
     n_cell = int(coords.shape[0])
     nz_elements = n_cell // (nx_elements * ny_elements)
-    element_sizes = {
-        "x": (float(np.max(coords[..., 0])) - float(np.min(coords[..., 0]))) / nx_elements,
-        "y": (float(np.max(coords[..., 1])) - float(np.min(coords[..., 1]))) / ny_elements,
-        "z": (float(np.max(coords[..., 2])) - float(np.min(coords[..., 2]))) / nz_elements,
-    }
-    return {
-        face: float(pml_thickness.get(face, 0)) * element_sizes[face[0]]
-        for face in ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
-    }
+    if nx_elements * ny_elements * nz_elements != n_cell:
+        sizes = np.ptp(coords.reshape(-1, 3), axis=0) / [
+            nx_elements,
+            ny_elements,
+            max(nz_elements, 1),
+        ]
+        return {
+            axis + side: float(sizes[i] * pml_thickness.get(axis + side, 0))
+            for i, axis in enumerate("xyz")
+            for side in ("min", "max")
+        }
+    grid = coords.reshape(nz_elements, ny_elements, nx_elements, -1, 3)
+    widths = {}
+    for axis, label in enumerate("xyz"):
+        for side in ("min", "max"):
+            face = label + side
+            count = int(pml_thickness.get(face, 0))
+            if not 0 <= count <= grid.shape[2 - axis]:
+                raise ValueError(f"Invalid PML layer count for {face}")
+            selection = [slice(None)] * 3
+            selection[2 - axis] = slice(count) if side == "min" else slice(-count, None)
+            widths[face] = float(np.ptp(grid[tuple(selection)][..., axis])) if count else 0.0
+    return widths
 
 
 def step_lame_and_cfl(

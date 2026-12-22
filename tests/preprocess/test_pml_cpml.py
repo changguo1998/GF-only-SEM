@@ -112,3 +112,23 @@ def test_xyz_acceleration_coefficients_match_partial_fraction_identity() -> None
             residue / (laplace_frequency + pole) for residue, pole in zip(coefficients[2:], alpha)
         )
         np.testing.assert_allclose(lhs, rhs, rtol=1e-12, atol=1e-10)
+
+
+def test_actual_widths_of_asymmetric_boundary_layers():
+    from types import SimpleNamespace
+
+    from preprocess.cli import _physical_pml_widths
+
+    config = SimpleNamespace(
+        nx_elements=4,
+        ny_elements=3,
+        pml_thickness=dict(xmin=2, xmax=1, ymin=1, ymax=1, zmin=0, zmax=2),
+    )
+    cells = []
+    for z in (0, 1, 3, 7):
+        for y in (0, 1, 3):
+            for x in (0, 1, 3, 7):
+                cells.append([[x, y, z], [2 * x + 1, 2 * y + 1, 2 * z + 1]])
+    assert _physical_pml_widths(config, np.array(cells)) == dict(
+        xmin=3, xmax=8, ymin=1, ymax=4, zmin=0, zmax=12
+    )

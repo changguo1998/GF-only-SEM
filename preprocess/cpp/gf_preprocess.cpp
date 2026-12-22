@@ -30,6 +30,7 @@
 #include "debug.hpp"
 #include "gf_config.h"
 #include "gf_hdf5_helpers.hpp"
+#include "pml_widths.hpp"
 
 #ifdef GF_HAS_USER_MATERIAL
 #include "gf_material_user.h"
@@ -310,17 +311,13 @@ static int run_main(int argc, char** argv) {
         H5Gclose(dom_grp);
     }
 
-    // PML element widths per direction
-    double dx = (domain_bounds[1] - domain_bounds[0]) / std::max(cfg.nx_elements, 1);
-    double dy = (domain_bounds[3] - domain_bounds[2]) / std::max(cfg.ny_elements, 1);
-    int n_z_elements = n_cell / std::max(cfg.nx_elements * cfg.ny_elements, 1);
-    double dz = (domain_bounds[5] - domain_bounds[4]) / std::max(n_z_elements, 1);
-
-    double pml_widths_m[6] = {
-        cfg.pml_xmin * dx, cfg.pml_xmax * dx, cfg.pml_ymin * dy,
-        cfg.pml_ymax * dy, cfg.pml_zmin * dz, cfg.pml_zmax * dz,
-    };
-
+    const auto widths = physical_pml_widths(
+        cfg.nx_elements, cfg.ny_elements, n_cell / std::max(cfg.nx_elements * cfg.ny_elements, 1),
+        {cfg.pml_xmin, cfg.pml_xmax, cfg.pml_ymin, cfg.pml_ymax, cfg.pml_zmin, cfg.pml_zmax},
+        ngll * ngll * ngll, [&](int64_t cell, int64_t node, int axis) {
+            return gll_coords[(cell * ngll * ngll * ngll + node) * 3 + axis];
+        });
+    const auto* pml_widths_m = widths.data();
     // Classify PML regions: 1=X, 2=Y, 3=Z, combinations are sums
     std::vector<int> pml_regions(n_cell, 0);
     for (int e = 0; e < n_cell; ++e) {

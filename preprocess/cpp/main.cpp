@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "debug.hpp"
+#include "pml_widths.hpp"
 
 // -----------------------------------------------------------------------
 // HDF5 helpers
@@ -561,22 +562,6 @@ static ComputeResult compute_all(
     double pml_width[6];
     for (int f = 0; f < 6; ++f)
         pml_width[f] = pml_thickness[f] * cell_size_est;
-    double pml_start[6];  // PML entry (interior face)
-    double pml_end[6];    // domain boundary
-    // faces: 0=xmin,1=xmax,2=ymin,3=ymax,4=zmin,5=zmax
-    pml_start[0] = domain_bounds[0] + pml_width[0];
-    pml_end[0] = domain_bounds[0];
-    pml_start[1] = domain_bounds[1] - pml_width[1];
-    pml_end[1] = domain_bounds[1];
-    pml_start[2] = domain_bounds[2] + pml_width[2];
-    pml_end[2] = domain_bounds[2];
-    pml_start[3] = domain_bounds[3] - pml_width[3];
-    pml_end[3] = domain_bounds[3];
-    pml_start[4] = domain_bounds[4] + pml_width[4];
-    pml_end[4] = domain_bounds[4];
-    pml_start[5] = domain_bounds[5] - pml_width[5];
-    pml_end[5] = domain_bounds[5];
-
     const int64_t* c2s = topo.cell_to_surface.data();
     const int64_t* s2e = topo.surface_to_edge.data();
     const int64_t* e2v = topo.edge_to_vertex.data();
@@ -597,6 +582,30 @@ static ComputeResult compute_all(
             elem_data[e].coords[vi][2] = v2c[vid * 3 + 2];
         }
     }
+    if (structured_mesh) {
+        std::array<int64_t, 6> counts{};
+        std::copy_n(pml_thickness, 6, counts.begin());
+        const auto widths = physical_pml_widths(nx_elements, ny_elements, nz_elements, counts, 8,
+                                                [&](int64_t cell, int64_t node, int axis) {
+                                                    return elem_data[cell].coords[node][axis];
+                                                });
+        std::copy(widths.begin(), widths.end(), pml_width);
+    }
+    double pml_start[6];  // PML entry (interior face)
+    double pml_end[6];    // domain boundary
+    // faces: 0=xmin,1=xmax,2=ymin,3=ymax,4=zmin,5=zmax
+    pml_start[0] = domain_bounds[0] + pml_width[0];
+    pml_end[0] = domain_bounds[0];
+    pml_start[1] = domain_bounds[1] - pml_width[1];
+    pml_end[1] = domain_bounds[1];
+    pml_start[2] = domain_bounds[2] + pml_width[2];
+    pml_end[2] = domain_bounds[2];
+    pml_start[3] = domain_bounds[3] - pml_width[3];
+    pml_end[3] = domain_bounds[3];
+    pml_start[4] = domain_bounds[4] + pml_width[4];
+    pml_end[4] = domain_bounds[4];
+    pml_start[5] = domain_bounds[5] - pml_width[5];
+    pml_end[5] = domain_bounds[5];
 
 #pragma omp parallel for schedule(dynamic, 1) reduction(min : h_min) \
     shared(res, elem_data, pts, w, w3, pml_width, pml_start) firstprivate(ngll)

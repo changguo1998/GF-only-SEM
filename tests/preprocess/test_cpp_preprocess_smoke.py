@@ -42,7 +42,8 @@ def _assert_uncompressed(group: h5py.Group | h5py.File) -> None:
 
 
 @pytest.mark.skipif(not RUN_CPP_SMOKE, reason="set GF_RUN_CPP_PREPROCESS_SMOKE=1")
-def test_cpp_run_writes_solver_ready_partitions(tmp_path: Path) -> None:
+@pytest.mark.parametrize("bottom_width", [1000.0, 1250.0])
+def test_cpp_run_writes_solver_ready_partitions(tmp_path: Path, bottom_width: float) -> None:
     """C++ run should feed a two-rank MPI forward solve without Python preprocessing."""
     mpirun = shutil.which("mpirun")
     solver = PROJECT_ROOT / "bin/gf_solver_elastic_mpi"
@@ -53,6 +54,7 @@ def test_cpp_run_writes_solver_ready_partitions(tmp_path: Path) -> None:
 
     model_path = tmp_path / "model.h5"
     mesh = create_regular_hex_mesh(4, 4, 4, 4000.0, 4000.0, 4000.0)
+    mesh.points[mesh.points[:, 2] == 3000, 2] = 4000 - bottom_width
     write_topology(str(model_path), extract_topology(mesh))
 
     build_dir = tmp_path / "build"
@@ -126,7 +128,7 @@ def test_cpp_run_writes_solver_ready_partitions(tmp_path: Path) -> None:
                     "ymin": 1000.0,
                     "ymax": 1000.0,
                     "zmin": 1000.0,
-                    "zmax": 1000.0,
+                    "zmax": bottom_width,
                 },
                 np.asarray(model["field/element/vp"]),
                 f0_hz=5.0,
