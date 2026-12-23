@@ -11,6 +11,8 @@
 #include <cmath>
 #include <cstddef>
 
+#include "gf/precision.hpp"
+
 // ---------------------------------------------------------------------------
 // SLS (Standard Linear Solid) Viscoelastic Attenuation
 // ---------------------------------------------------------------------------
@@ -24,7 +26,7 @@ namespace SLS {
 constexpr int N_SLS = 3;             // number of relaxation mechanisms per GLL node
 constexpr int NDIM = 3;              // spatial dimensions
 constexpr int VOIGT_COMPONENTS = 6;  // independent symmetric stress/strain components
-constexpr int MEMORY_PER_NODE = N_SLS * VOIGT_COMPONENTS;  // 18 doubles per node
+constexpr int MEMORY_PER_NODE = N_SLS * VOIGT_COMPONENTS;  // 18 values per node
 constexpr int TAU_PER_NODE = N_SLS * 3;                    // τ_σ + τ_ε,mu + τ_ε,kappa
 constexpr int FORCING_WEIGHTS = 2;  // previous/current strain weights per mechanism
 
@@ -92,9 +94,9 @@ inline constexpr size_t forcing_offset(size_t node, int mechanism, int time_leve
 /// @param[out] decay            exp(-dt/tau_sigma), [n_node × N_SLS]
 /// @param[out] forcing_mu       previous/current deviatoric-strain weights
 /// @param[out] forcing_kappa    previous/current volumetric-strain weights
-void precompute_sls_coefficients(const double* tau_sigma, const double* tau_epsilon_mu,
-                                 const double* tau_epsilon_kappa, int n_node, double solver_dt,
-                                 double* decay, double* forcing_mu, double* forcing_kappa);
+void precompute_sls_coefficients(const gf::Real* tau_sigma, const gf::Real* tau_epsilon_mu,
+                                 const gf::Real* tau_epsilon_kappa, int n_node, gf::Real solver_dt,
+                                 gf::Real* decay, gf::Real* forcing_mu, gf::Real* forcing_kappa);
 
 }  // namespace SLS
 

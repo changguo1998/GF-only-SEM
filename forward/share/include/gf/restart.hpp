@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "gf/precision.hpp"
+
 namespace gf {
 
 // Forward declaration (full definition in gf/types.hpp)
@@ -15,23 +17,23 @@ struct RankData;
 struct RestartState {
     int step = 0;
     double time_s = 0.0;
-    std::vector<double> displacement;
-    std::vector<double> velocity;
-    std::vector<double> acceleration;
-    std::vector<double> pml_damping;
+    std::vector<gf::Real> displacement;
+    std::vector<gf::Real> velocity;
+    std::vector<gf::Real> acceleration;
+    std::vector<gf::Real> pml_damping;
     bool use_global_dof = false;  // if true, arrays are n_rank_node-sized
     int n_rank_node = 0;
 
     // C-PML runtime memory (only populated when file contains C-PML datasets)
-    std::vector<double> pml_displ_old;
-    std::vector<double> pml_displ_new;
-    std::vector<double> rmemory_displ;
-    std::vector<double> rmemory_strain;
+    std::vector<gf::Real> pml_displ_old;
+    std::vector<gf::Real> pml_displ_new;
+    std::vector<gf::Real> rmemory_displ;
+    std::vector<gf::Real> rmemory_strain;
     bool has_cpml = false;
 
     // SLS attenuation memory (only populated when file contains SLS datasets)
-    std::vector<double> rmemory_sls;
-    std::vector<double> sls_strain_old;
+    std::vector<gf::Real> rmemory_sls;
+    std::vector<gf::Real> sls_strain_old;
     bool has_attenuation = false;
 };
 
@@ -74,9 +76,10 @@ public:
     /// \param velocity     State vector
     /// \param acceleration State vector
     /// \param pml_damping  PML damping field
-    void write(int step, double time_s, const std::vector<double>& displacement,
-               const std::vector<double>& velocity, const std::vector<double>& acceleration,
-               const std::vector<double>& pml_damping, const struct RankData* cpml_part = nullptr);
+    void write(int step, gf::Real time_s, const std::vector<gf::Real>& displacement,
+               const std::vector<gf::Real>& velocity, const std::vector<gf::Real>& acceleration,
+               const std::vector<gf::Real>& pml_damping,
+               const struct RankData* cpml_part = nullptr);
 
     /// Finalize and close the HDF5 file.
     void close();

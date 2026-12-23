@@ -7,9 +7,9 @@
 
 namespace SLS {
 
-void precompute_sls_coefficients(const double* tau_sigma, const double* tau_epsilon_mu,
-                                 const double* tau_epsilon_kappa, int n_node, double solver_dt,
-                                 double* decay, double* forcing_mu, double* forcing_kappa) {
+void precompute_sls_coefficients(const gf::Real* tau_sigma, const gf::Real* tau_epsilon_mu,
+                                 const gf::Real* tau_epsilon_kappa, int n_node, gf::Real solver_dt,
+                                 gf::Real* decay, gf::Real* forcing_mu, gf::Real* forcing_kappa) {
     for (int node = 0; node < n_node; ++node) {
         double ratio_sum_mu = 0.0;
         double ratio_sum_kappa = 0.0;

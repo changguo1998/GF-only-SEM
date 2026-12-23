@@ -62,11 +62,11 @@ TEST_CASE("SLS coefficient precomputation", "[sls][coefficients]") {
     double tau_e = 0.015;
 
     // Allocate input arrays
-    std::vector<double> tau_sigma(n_node * SLS::N_SLS);
-    std::vector<double> tau_epsilon(n_node * SLS::N_SLS);
-    std::vector<double> decay(n_node * SLS::N_SLS);
-    std::vector<double> forcing_mu(n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
-    std::vector<double> forcing_kappa(n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> tau_sigma(n_node * SLS::N_SLS);
+    std::vector<gf::Real> tau_epsilon(n_node * SLS::N_SLS);
+    std::vector<gf::Real> decay(n_node * SLS::N_SLS);
+    std::vector<gf::Real> forcing_mu(n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> forcing_kappa(n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
 
     for (int node = 0; node < n_node; ++node) {
         for (int l = 0; l < SLS::N_SLS; ++l) {
@@ -90,15 +90,19 @@ TEST_CASE("SLS coefficient precomputation", "[sls][coefficients]") {
             double a = decay[SLS::coef_offset(node, l)];
             double previous = forcing_mu[SLS::forcing_offset(node, l, 0)];
             double current = forcing_mu[SLS::forcing_offset(node, l, 1)];
-            REQUIRE_THAT(a, Catch::Matchers::WithinRel(expected_a, 1e-12));
-            REQUIRE_THAT(previous, Catch::Matchers::WithinRel(
-                                       normalized_weight * previous_time_weight, 1e-12));
-            REQUIRE_THAT(current, Catch::Matchers::WithinRel(
-                                      normalized_weight * current_time_weight, 1e-12));
-            REQUIRE_THAT(forcing_kappa[SLS::forcing_offset(node, l, 0)],
-                         Catch::Matchers::WithinRel(previous, 1e-12));
+            REQUIRE_THAT(
+                a, Catch::Matchers::WithinRel(expected_a, gf::single_precision ? 1e-6 : 1e-12));
+            REQUIRE_THAT(previous,
+                         Catch::Matchers::WithinRel(normalized_weight * previous_time_weight,
+                                                    gf::single_precision ? 1e-6 : 1e-12));
+            REQUIRE_THAT(current,
+                         Catch::Matchers::WithinRel(normalized_weight * current_time_weight,
+                                                    gf::single_precision ? 1e-6 : 1e-12));
+            REQUIRE_THAT(
+                forcing_kappa[SLS::forcing_offset(node, l, 0)],
+                Catch::Matchers::WithinRel(previous, gf::single_precision ? 1e-6 : 1e-12));
             REQUIRE_THAT(forcing_kappa[SLS::forcing_offset(node, l, 1)],
-                         Catch::Matchers::WithinRel(current, 1e-12));
+                         Catch::Matchers::WithinRel(current, gf::single_precision ? 1e-6 : 1e-12));
         }
     }
 }
@@ -108,11 +112,11 @@ TEST_CASE("SLS no-attenuation limit (tau_e == tau_s)", "[sls][limit]") {
     double tau_s = 0.01;
     double tau_e = 0.01;  // equal → no attenuation
 
-    std::vector<double> tau_sigma(1 * SLS::N_SLS, tau_s);
-    std::vector<double> tau_epsilon(1 * SLS::N_SLS, tau_e);
-    std::vector<double> decay(1 * SLS::N_SLS);
-    std::vector<double> forcing_mu(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
-    std::vector<double> forcing_kappa(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> tau_sigma(1 * SLS::N_SLS, tau_s);
+    std::vector<gf::Real> tau_epsilon(1 * SLS::N_SLS, tau_e);
+    std::vector<gf::Real> decay(1 * SLS::N_SLS);
+    std::vector<gf::Real> forcing_mu(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> forcing_kappa(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
 
     SLS::precompute_sls_coefficients(tau_sigma.data(), tau_epsilon.data(), tau_epsilon.data(), 1,
                                      solver_dt, decay.data(), forcing_mu.data(),
@@ -131,11 +135,11 @@ TEST_CASE("SLS coefficient bounds", "[sls][bounds]") {
     double tau_s = 0.01;
     double tau_e = 0.02;
 
-    std::vector<double> tau_sigma(1 * SLS::N_SLS, tau_s);
-    std::vector<double> tau_epsilon(1 * SLS::N_SLS, tau_e);
-    std::vector<double> decay(1 * SLS::N_SLS);
-    std::vector<double> forcing_mu(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
-    std::vector<double> forcing_kappa(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> tau_sigma(1 * SLS::N_SLS, tau_s);
+    std::vector<gf::Real> tau_epsilon(1 * SLS::N_SLS, tau_e);
+    std::vector<gf::Real> decay(1 * SLS::N_SLS);
+    std::vector<gf::Real> forcing_mu(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> forcing_kappa(1 * SLS::N_SLS * SLS::FORCING_WEIGHTS);
 
     SLS::precompute_sls_coefficients(tau_sigma.data(), tau_epsilon.data(), tau_epsilon.data(), 1,
                                      solver_dt, decay.data(), forcing_mu.data(),

@@ -21,23 +21,23 @@ static inline int idx(int i, int j, int k, int NGLL) {
 /// libraries can link element_cpu.cpp without symbol collision with the
 /// CUDA implementation in element_cuda.cu.
 #ifndef GF_WITH_CUDA
-void compute_element_residual(int n_elem, const double* dxi_dx, const double* jacobian,
-                              const double* lambda_, const double* mu_, const double* D,
-                              const double* weights, int NGLL, const double* u, double* r,
-                              const int32_t* pml_region, const double* pml_coef_strain,
-                              const double* rmemory_strain, double* /*rmemory_sls*/,
-                              double* /*strain_old*/, const double* /*sls_decay*/,
-                              const double* /*sls_forcing_mu*/,
-                              const double* /*sls_forcing_kappa*/, bool /*has_attenuation*/) {
+void compute_element_residual(int n_elem, const gf::Real* dxi_dx, const gf::Real* jacobian,
+                              const gf::Real* lambda_, const gf::Real* mu_, const gf::Real* D,
+                              const gf::Real* weights, int NGLL, const gf::Real* u, gf::Real* r,
+                              const int32_t* pml_region, const gf::Real* pml_coef_strain,
+                              const gf::Real* rmemory_strain, gf::Real* /*rmemory_sls*/,
+                              gf::Real* /*strain_old*/, const gf::Real* /*sls_decay*/,
+                              const gf::Real* /*sls_forcing_mu*/,
+                              const gf::Real* /*sls_forcing_kappa*/, bool /*has_attenuation*/) {
     const int n_node = NGLL * NGLL * NGLL;
 
     for (int elem = 0; elem < n_elem; ++elem) {
-        const double* elem_dxi_dx = dxi_dx + elem * n_node * 9;
-        const double* elem_jac = jacobian + elem * n_node;
-        const double* elem_lambda = lambda_ + elem * n_node;
-        const double* elem_mu = mu_ + elem * n_node;
-        const double* elem_u = u + elem * n_node * 3;
-        double* elem_r = r + elem * n_node * 3;
+        const gf::Real* elem_dxi_dx = dxi_dx + elem * n_node * 9;
+        const gf::Real* elem_jac = jacobian + elem * n_node;
+        const gf::Real* elem_lambda = lambda_ + elem * n_node;
+        const gf::Real* elem_mu = mu_ + elem * n_node;
+        const gf::Real* elem_u = u + elem * n_node * 3;
+        gf::Real* elem_r = r + elem * n_node * 3;
 
         for (int i = 0; i < NGLL; ++i) {
             for (int j = 0; j < NGLL; ++j) {
@@ -45,34 +45,34 @@ void compute_element_residual(int n_elem, const double* dxi_dx, const double* ja
                     const int n = idx(i, j, k, NGLL);
 
                     // --- Material coefficients ---
-                    const double lambda = elem_lambda[n];
-                    const double mu = elem_mu[n];
-                    if (mu <= 0.0)
+                    const gf::Real lambda = elem_lambda[n];
+                    const gf::Real mu = elem_mu[n];
+                    if (mu <= 0.0f)
                         continue;
 
-                    const double* dd = &elem_dxi_dx[9 * n];
+                    const gf::Real* dd = &elem_dxi_dx[9 * n];
 
                     // --- [1] Reference-space gradient ---
-                    double dudxi[3], dudeta[3], dudzeta[3];
+                    gf::Real dudxi[3], dudeta[3], dudzeta[3];
                     compute_reference_gradient(i, j, k, NGLL, D, elem_u, dudxi, dudeta, dudzeta);
 
                     // --- [2] Physical gradient ---
-                    double du_dx[3][3];
+                    gf::Real du_dx[3][3];
                     transform_to_physical(dudxi, dudeta, dudzeta, dd, du_dx);
 
                     // --- [3-5] Stress and scatter ---
-                    double sigma[3][3];
+                    gf::Real sigma[3][3];
                     if (pml_region && pml_region[elem] != 0) {
                         const int global_node = elem * n_node + n;
                         compute_pml_non_symmetric_stress(global_node, du_dx, lambda, mu,
                                                          pml_coef_strain, rmemory_strain, sigma);
                     } else {
-                        double eps[3][3];
+                        gf::Real eps[3][3];
                         compute_strain_tensor(du_dx, eps);
-                        double eps_kk = eps[0][0] + eps[1][1] + eps[2][2];
+                        gf::Real eps_kk = eps[0][0] + eps[1][1] + eps[2][2];
                         for (int l = 0; l < 3; ++l) {
                             for (int m = 0; m < 3; ++m) {
-                                sigma[l][m] = 2.0 * mu * eps[l][m];
+                                sigma[l][m] = 2.0f * mu * eps[l][m];
                             }
                             sigma[l][l] += lambda * eps_kk;
                         }

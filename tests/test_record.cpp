@@ -24,10 +24,10 @@ TEST_CASE("RecordWriter writes full-domain dynamic fields", "[record]") {
     // Write a few steps of full-domain dynamic fields.
     int strain_size = n_local_cell * n_node_per_cell * 6;
     int vector_size = n_local_cell * n_node_per_cell * 3;
-    std::vector<double> strain(strain_size, 0.0);
-    std::vector<double> displacement(vector_size, 0.0);
-    std::vector<double> velocity(vector_size, 0.0);
-    std::vector<double> acceleration(vector_size, 0.0);
+    std::vector<gf::Real> strain(strain_size, 0.0);
+    std::vector<gf::Real> displacement(vector_size, 0.0);
+    std::vector<gf::Real> velocity(vector_size, 0.0);
+    std::vector<gf::Real> acceleration(vector_size, 0.0);
     for (int step = 0; step < 3; ++step) {
         for (size_t i = 0; i < strain.size(); ++i) {
             strain[i] = static_cast<double>(step) * 1e-7;
@@ -122,7 +122,7 @@ TEST_CASE("RecordWriter with float32", "[record]") {
     RecordWriter writer("./wavefields", "y", 1, n_local_cell, ngll, 1, 1, true);
 
     int strain_size = n_local_cell * n_node_per_cell * 6;
-    std::vector<double> strain(strain_size, 1e-6);
+    std::vector<gf::Real> strain(strain_size, 1e-6);
     writer.write_step(0, strain.data());
     writer.close();
 

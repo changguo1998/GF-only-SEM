@@ -19,60 +19,60 @@ namespace gf {
 /// Newmark time stepping.
 struct CudaDeviceState {
     // --- Geometry buffers (uploaded once, persistent) ---
-    double* d_mass = nullptr;           // [n_total_nodes] lumped mass (element-local)
-    double* d_pml = nullptr;            // [n_total_nodes] PML damping profile (element-local)
-    double* d_dxi_dx = nullptr;         // [n_total_nodes * 9]
-    double* d_jacobian = nullptr;       // [n_total_nodes]
-    double* d_lambda_ = nullptr;        // [n_total_nodes] λ at GLL nodes
-    double* d_mu_ = nullptr;            // [n_total_nodes] μ at GLL nodes
-    double* d_density = nullptr;        // [n_total_nodes] density at GLL nodes
-    double* d_D = nullptr;              // [ngll * ngll] derivative matrix
-    double* d_weights = nullptr;        // [ngll] quadrature weights
+    gf::Real* d_mass = nullptr;         // [n_total_nodes] lumped mass (element-local)
+    gf::Real* d_pml = nullptr;          // [n_total_nodes] PML damping profile (element-local)
+    gf::Real* d_dxi_dx = nullptr;       // [n_total_nodes * 9]
+    gf::Real* d_jacobian = nullptr;     // [n_total_nodes]
+    gf::Real* d_lambda_ = nullptr;      // [n_total_nodes] λ at GLL nodes
+    gf::Real* d_mu_ = nullptr;          // [n_total_nodes] μ at GLL nodes
+    gf::Real* d_density = nullptr;      // [n_total_nodes] density at GLL nodes
+    gf::Real* d_D = nullptr;            // [ngll * ngll] derivative matrix
+    gf::Real* d_weights = nullptr;      // [ngll] quadrature weights
     int* d_src_elem_offsets = nullptr;  // [n_src_cell] local element index for source elems
 
     // --- C-PML device buffers (persistent, allocated when has_cpml) ---
-    int32_t* d_pml_region = nullptr;      // [n_local_cell]
-    double* d_pml_coef_alpha = nullptr;   // [n_total_nodes * 9]
-    double* d_pml_coef_beta = nullptr;    // [n_total_nodes * 9]
-    double* d_pml_coef_abar = nullptr;    // [n_total_nodes * 5]
-    double* d_pml_coef_strain = nullptr;  // [n_total_nodes * 18]
-    double* d_pml_displ_old = nullptr;    // [n_total_nodes * 3]
-    double* d_pml_displ_new = nullptr;    // [n_total_nodes * 3]
-    double* d_rmemory_displ = nullptr;    // [n_total_nodes * 9]
-    double* d_rmemory_strain = nullptr;   // [n_total_nodes * 27]
-    int n_pml_nodes_used = 0;             // number of actual C-PML GLL nodes
+    int32_t* d_pml_region = nullptr;        // [n_local_cell]
+    gf::Real* d_pml_coef_alpha = nullptr;   // [n_total_nodes * 9]
+    gf::Real* d_pml_coef_beta = nullptr;    // [n_total_nodes * 9]
+    gf::Real* d_pml_coef_abar = nullptr;    // [n_total_nodes * 5]
+    gf::Real* d_pml_coef_strain = nullptr;  // [n_total_nodes * 18]
+    gf::Real* d_pml_displ_old = nullptr;    // [n_total_nodes * 3]
+    gf::Real* d_pml_displ_new = nullptr;    // [n_total_nodes * 3]
+    gf::Real* d_rmemory_displ = nullptr;    // [n_total_nodes * 9]
+    gf::Real* d_rmemory_strain = nullptr;   // [n_total_nodes * 27]
+    int n_pml_nodes_used = 0;               // number of actual C-PML GLL nodes
     bool has_cpml = false;
 
     // --- SLS attenuation device buffers (persistent, allocated when has_attenuation) ---
-    double* d_rmemory_sls = nullptr;        // [n_total_nodes * MEMORY_PER_NODE]
-    double* d_strain_old = nullptr;         // [n_total_nodes * VOIGT_COMPONENTS]
-    double* d_sls_decay = nullptr;          // [n_total_nodes * N_SLS]
-    double* d_sls_forcing_mu = nullptr;     // [n_total_nodes * N_SLS * 2]
-    double* d_sls_forcing_kappa = nullptr;  // [n_total_nodes * N_SLS * 2]
+    gf::Real* d_rmemory_sls = nullptr;        // [n_total_nodes * MEMORY_PER_NODE]
+    gf::Real* d_strain_old = nullptr;         // [n_total_nodes * VOIGT_COMPONENTS]
+    gf::Real* d_sls_decay = nullptr;          // [n_total_nodes * N_SLS]
+    gf::Real* d_sls_forcing_mu = nullptr;     // [n_total_nodes * N_SLS * 2]
+    gf::Real* d_sls_forcing_kappa = nullptr;  // [n_total_nodes * N_SLS * 2]
     bool has_attenuation = false;
 
     // --- Global DOF arrays (CG-SEM assembly) ---
-    double* d_rank_node_mass = nullptr;     // [n_rank_node] — per-node mass
-    double* d_rank_node_damping = nullptr;  // [n_rank_node] — per-node damping
-    int* d_local_cell2rank_node = nullptr;  // [n_local_cell * n_node] — flat element→node id map
+    gf::Real* d_rank_node_mass = nullptr;     // [n_rank_node] — per-node mass
+    gf::Real* d_rank_node_damping = nullptr;  // [n_rank_node] — per-node damping
+    int* d_local_cell2rank_node = nullptr;    // [n_local_cell * n_node] — flat element→node id map
 
     // --- Per-node state vectors (CG-SEM, allocated when use_global_dof) ---
-    double* d_rank_node_displacement = nullptr;        // [n_rank_node * 3]
-    double* d_rank_node_displacement_tilde = nullptr;  // [n_rank_node * 3] — predictor output
-    double* d_rank_node_velocity = nullptr;            // [n_rank_node * 3]
-    double* d_rank_node_acceleration = nullptr;        // [n_rank_node * 3]
-    double* d_rank_node_residual = nullptr;            // [n_rank_node * 3] — global residual
+    gf::Real* d_rank_node_displacement = nullptr;        // [n_rank_node * 3]
+    gf::Real* d_rank_node_displacement_tilde = nullptr;  // [n_rank_node * 3] — predictor output
+    gf::Real* d_rank_node_velocity = nullptr;            // [n_rank_node * 3]
+    gf::Real* d_rank_node_acceleration = nullptr;        // [n_rank_node * 3]
+    gf::Real* d_rank_node_residual = nullptr;            // [n_rank_node * 3] — global residual
 
     // --- Element-local temp arrays for kernel (always element-local) ---
-    double* d_local_cell_displacement = nullptr;  // [n_local_cell * n_node * 3]
-    double* d_local_cell_residual = nullptr;      // [n_local_cell * n_node * 3]
+    gf::Real* d_local_cell_displacement = nullptr;  // [n_local_cell * n_node * 3]
+    gf::Real* d_local_cell_residual = nullptr;      // [n_local_cell * n_node * 3]
 
     // --- Per-timestep state (persistent on device) ---
-    double* d_displacement = nullptr;        // [n_dof]
-    double* d_velocity = nullptr;            // [n_dof]
-    double* d_acceleration = nullptr;        // [n_dof]
-    double* d_residual = nullptr;            // [n_dof]
-    double* d_displacement_tilde = nullptr;  // [n_dof]
+    gf::Real* d_displacement = nullptr;        // [n_dof]
+    gf::Real* d_velocity = nullptr;            // [n_dof]
+    gf::Real* d_acceleration = nullptr;        // [n_dof]
+    gf::Real* d_residual = nullptr;            // [n_dof]
+    gf::Real* d_displacement_tilde = nullptr;  // [n_dof]
 
     // --- Sizes ---
     int n_dof = 0;
@@ -90,14 +90,14 @@ struct CudaDeviceState {
 /// Allocate GPU state and upload read-only data (mass, pml, source weights).
 /// Recording map is no longer uploaded to GPU — strain extraction happens on host.
 CudaDeviceState cuda_allocate_state(
-    int n_local_cell, int ngll, const std::vector<double>& mass,
-    const std::vector<double>& pml_damping, const std::vector<double>& dxi_dx,
-    const std::vector<double>& jacobian, const std::vector<double>& lambda_,
-    const std::vector<double>& mu_, const double* h_D, const double* h_weights,
+    int n_local_cell, int ngll, const std::vector<gf::Real>& mass,
+    const std::vector<gf::Real>& pml_damping, const std::vector<gf::Real>& dxi_dx,
+    const std::vector<gf::Real>& jacobian, const std::vector<gf::Real>& lambda_,
+    const std::vector<gf::Real>& mu_, const gf::Real* h_D, const gf::Real* h_weights,
     const ConfigData& cfg, int n_local_cell_dof,
     const std::vector<int32_t>& local_cell2rank_node = {}, int n_rank_node = 0,
-    const std::vector<double>& rank_node_mass = {},
-    const std::vector<double>& rank_node_damping = {});
+    const std::vector<gf::Real>& rank_node_mass = {},
+    const std::vector<gf::Real>& rank_node_damping = {});
 
 /// Free all device buffers.
 void cuda_free_state(CudaDeviceState& state);
@@ -107,7 +107,7 @@ void cuda_free_state(CudaDeviceState& state);
 // -----------------------------------------------------------------------
 
 /// Newmark predictor.
-void cuda_newmark_predict(CudaDeviceState& state, double dt, double beta);
+void cuda_newmark_predict(CudaDeviceState& state, gf::Real dt, gf::Real beta);
 
 /// Zero residual on device (cudaMemset).
 void cuda_zero_residual(CudaDeviceState& state);
@@ -116,7 +116,7 @@ void cuda_zero_residual(CudaDeviceState& state);
 void cuda_pml_damping(CudaDeviceState& state);
 
 /// C-PML: update PML displacement fields on device.
-void cuda_cpml_update_displ_fields(CudaDeviceState& state, double solver_dt, int n_node);
+void cuda_cpml_update_displ_fields(CudaDeviceState& state, gf::Real solver_dt, int n_node);
 
 /// C-PML: update displacement memory variables on device.
 void cuda_cpml_update_displ_memory(CudaDeviceState& state, int n_node);
@@ -125,23 +125,25 @@ void cuda_cpml_update_displ_memory(CudaDeviceState& state, int n_node);
 void cuda_cpml_update_strain_memory(CudaDeviceState& state, int ngll, int n_node);
 
 /// C-PML: add acceleration correction to element-local residual on device.
-void cuda_cpml_accel_contribution(CudaDeviceState& state, double solver_dt, int ngll, int n_node);
+void cuda_cpml_accel_contribution(CudaDeviceState& state, gf::Real solver_dt, int ngll,
+                                  int n_node);
 
 /// Source injection: add STF * weights to residual at source element nodes.
-void cuda_source_injection(CudaDeviceState& state, int direction, double stf_val,
-                           const double* h_src_weights, int n_src_cell);
+void cuda_source_injection(CudaDeviceState& state, int direction, gf::Real stf_val,
+                           const gf::Real* h_src_weights, int n_src_cell);
 
 /// Newmark corrector.
-void cuda_newmark_correct(CudaDeviceState& state, double dt, double beta, double gamma);
+void cuda_newmark_correct(CudaDeviceState& state, gf::Real dt, gf::Real beta, gf::Real gamma);
 
 /// Copy state vectors to host (for restart / snapshot).
-void cuda_copy_state_to_host(const CudaDeviceState& state, std::vector<double>& h_displacement,
-                             std::vector<double>& h_velocity, std::vector<double>& h_acceleration);
+void cuda_copy_state_to_host(const CudaDeviceState& state, std::vector<gf::Real>& h_displacement,
+                             std::vector<gf::Real>& h_velocity,
+                             std::vector<gf::Real>& h_acceleration);
 
 /// Upload state vectors from host when resuming a run.
-void cuda_copy_state_from_host(CudaDeviceState& state, const std::vector<double>& h_displacement,
-                               const std::vector<double>& h_velocity,
-                               const std::vector<double>& h_acceleration);
+void cuda_copy_state_from_host(CudaDeviceState& state, const std::vector<gf::Real>& h_displacement,
+                               const std::vector<gf::Real>& h_velocity,
+                               const std::vector<gf::Real>& h_acceleration);
 
 /// Launch element residual kernel using pre-existing device pointers (GPU-native mode).
 void cuda_launch_element_residual(const CudaDeviceState& state, int ngll, int n_elem);
@@ -172,15 +174,15 @@ void cuda_gather_from_rank(CudaDeviceState& state);
 void cuda_gather_predicted(CudaDeviceState& state);
 
 /// Copy predicted displacement (displacement_tilde) device → host for MPI exchange staging.
-void cuda_copy_utilde_to_host(const CudaDeviceState& state, double* host_buf);
+void cuda_copy_utilde_to_host(const CudaDeviceState& state, gf::Real* host_buf);
 
 /// Copy predicted displacement host → device after MPI exchange + averaging.
-void cuda_copy_utilde_from_host(CudaDeviceState& state, const double* host_buf);
+void cuda_copy_utilde_from_host(CudaDeviceState& state, const gf::Real* host_buf);
 
 /// Copy global residual device → host for MPI halo exchange staging.
-void cuda_copy_residual_to_host(const CudaDeviceState& state, double* host_buf);
+void cuda_copy_residual_to_host(const CudaDeviceState& state, gf::Real* host_buf);
 
 /// Copy global residual host → device after MPI halo exchange.
-void cuda_copy_residual_from_host(CudaDeviceState& state, const double* host_buf);
+void cuda_copy_residual_from_host(CudaDeviceState& state, const gf::Real* host_buf);
 
 }  // namespace gf

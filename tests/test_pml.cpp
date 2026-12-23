@@ -16,9 +16,9 @@ TEST_CASE("No damping in interior nodes", "[pml]") {
     int n_dof = n_node * 3;
 
     // Zero damping profile everywhere (interior)
-    std::vector<double> damping(n_node, 0.0);
-    std::vector<double> u(n_dof, 0.5);
-    std::vector<double> v(n_dof, 1.0);
+    std::vector<gf::Real> damping(n_node, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.5);
+    std::vector<gf::Real> v(n_dof, 1.0);
 
     apply_pml_damping(damping, u, v, n_dof);
 
@@ -35,9 +35,9 @@ TEST_CASE("Positive damping reduces velocity", "[pml]") {
     int n_dof = n_node * 3;
 
     // Half the nodes have damping = 0.5, half have 0.0
-    std::vector<double> damping(n_node, 0.0);
-    std::vector<double> u(n_dof, 0.5);
-    std::vector<double> v(n_dof, 2.0);
+    std::vector<gf::Real> damping(n_node, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.5);
+    std::vector<gf::Real> v(n_dof, 2.0);
     for (int i = 0; i < n_node / 2; ++i) {
         damping[i] = 0.5;
     }
@@ -62,9 +62,9 @@ TEST_CASE("Full damping completely removes velocity", "[pml]") {
     int n_dof = n_node * 3;
 
     // All nodes fully damped
-    std::vector<double> damping(n_node, 1.0);
-    std::vector<double> u(n_dof, 0.5);
-    std::vector<double> v(n_dof, 3.0);
+    std::vector<gf::Real> damping(n_node, 1.0);
+    std::vector<gf::Real> u(n_dof, 0.5);
+    std::vector<gf::Real> v(n_dof, 3.0);
 
     apply_pml_damping(damping, u, v, n_dof);
 
@@ -81,20 +81,20 @@ TEST_CASE("Damping is per-node, not per-DOF", "[pml]") {
     int n_node = n_elem * ngll * ngll * ngll;
     int n_dof = n_node * 3;
 
-    std::vector<double> damping(n_node, 0.0);
-    std::vector<double> u(n_dof, 0.0);
-    std::vector<double> v_initial(n_dof, 1.0);
+    std::vector<gf::Real> damping(n_node, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.0);
+    std::vector<gf::Real> v_initial(n_dof, 1.0);
 
     // Damp first node only
     damping[0] = 0.8;
 
-    std::vector<double> v = v_initial;
+    std::vector<gf::Real> v = v_initial;
     apply_pml_damping(damping, u, v, n_dof);
 
     // First node (DOFs 0,1,2) should all be damped equally: v = 1-0.8 = 0.2
-    REQUIRE_THAT(v[0], WithinAbs(0.2, 1e-15));
-    REQUIRE_THAT(v[1], WithinAbs(0.2, 1e-15));
-    REQUIRE_THAT(v[2], WithinAbs(0.2, 1e-15));
+    REQUIRE_THAT(v[0], WithinAbs(0.2, gf::single_precision ? 1e-7 : 1e-15));
+    REQUIRE_THAT(v[1], WithinAbs(0.2, gf::single_precision ? 1e-7 : 1e-15));
+    REQUIRE_THAT(v[2], WithinAbs(0.2, gf::single_precision ? 1e-7 : 1e-15));
     // All others unchanged
     for (int i = 3; i < n_dof; ++i) {
         REQUIRE_THAT(v[i], WithinAbs(1.0, 1e-15));
@@ -186,7 +186,7 @@ TEST_CASE("strain_memory_offset produces unique offset per node", "[pml][cpml]")
 }
 
 TEST_CASE("load_strain_coefficients loads all 6 correction groups", "[pml][cpml]") {
-    std::vector<double> flat(COEFS_PER_NODE);
+    std::vector<gf::Real> flat(COEFS_PER_NODE);
     flat[OFFSET_GRAD_WRT_X + 0] = 1.1;  // prefactor
     flat[OFFSET_GRAD_WRT_X + 1] = 1.2;  // mem dir0
     flat[OFFSET_GRAD_WRT_X + 2] = 1.3;  // mem dir1
@@ -200,16 +200,16 @@ TEST_CASE("load_strain_coefficients loads all 6 correction groups", "[pml][cpml]
 
     StrainCoefficients c = load_strain_coefficients(flat.data(), 0);
 
-    REQUIRE(c.grad_wrt_x.gradient_prefactor == 1.1);
-    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir0 == 1.2);
-    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir1 == 1.3);
-    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir2 == 1.4);
+    REQUIRE(c.grad_wrt_x.gradient_prefactor == gf::Real(1.1));
+    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir0 == gf::Real(1.2));
+    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir1 == gf::Real(1.3));
+    REQUIRE(c.grad_wrt_x.memory_coef_conv_dir2 == gf::Real(1.4));
 
-    REQUIRE(c.dux_dx.gradient_prefactor == 4.1);
-    REQUIRE(c.dux_dx.memory_coef_local_dir == 4.2);
+    REQUIRE(c.dux_dx.gradient_prefactor == gf::Real(4.1));
+    REQUIRE(c.dux_dx.memory_coef_local_dir == gf::Real(4.2));
 
-    REQUIRE(c.duz_dz.gradient_prefactor == 6.1);
-    REQUIRE(c.duz_dz.memory_coef_local_dir == 6.2);
+    REQUIRE(c.duz_dz.gradient_prefactor == gf::Real(6.1));
+    REQUIRE(c.duz_dz.memory_coef_local_dir == gf::Real(6.2));
 }
 
 TEST_CASE("cpml_update_strain_memory updates PML element memory", "[pml][cpml]") {
@@ -248,10 +248,12 @@ TEST_CASE("cpml_update_strain_memory updates PML element memory", "[pml][cpml]")
     part.pml_displ_new.assign(n_node * 3, 0.2);
     part.rmemory_strain.assign(n_node * MEMORY_PER_NODE, 0.0);
 
-    // Simple non-zero GLL derivative matrix for NGLL=2
-    // D = [[0.5, 0.5], [0.5, 0.5]] — constant derivative approximation
-    std::vector<double> D(ngll * ngll, 0.5);
-    std::vector<double> weights(ngll, 1.0);
+    // Linear x displacement and the exact two-node GLL derivative matrix.
+    for (int n = 0; n < n_node; ++n) {
+        part.pml_displ_new[3 * n] = n / (ngll * ngll);
+    }
+    std::vector<gf::Real> D = {-0.5, 0.5, -0.5, 0.5};
+    std::vector<gf::Real> weights(ngll, 1.0);
 
     cpml_update_strain_memory(part, D.data(), weights.data(), ngll);
 
@@ -303,8 +305,8 @@ TEST_CASE("cpml strain memory uses SPECFEM alpha-beta direction mapping", "[pml]
     }
     part.rmemory_strain.assign(n_node * MEMORY_PER_NODE, 0.0);
 
-    const std::vector<double> derivative = {-1.0, 1.0, -1.0, 1.0};
-    const std::vector<double> weights(ngll, 1.0);
+    const std::vector<gf::Real> derivative = {-1.0, 1.0, -1.0, 1.0};
+    const std::vector<gf::Real> weights(ngll, 1.0);
     cpml_update_strain_memory(part, derivative.data(), weights.data(), ngll);
 
     const size_t dux_dx = strain_memory_offset(0, DUX_DX, 0);
@@ -324,16 +326,16 @@ TEST_CASE("cpml strain memory uses SPECFEM alpha-beta direction mapping", "[pml]
 }
 
 TEST_CASE("CPML non-symmetric stress follows SPECFEM weak-form orientation", "[pml][cpml]") {
-    std::vector<double> coefficients(COEFS_PER_NODE, 0.0);
+    std::vector<gf::Real> coefficients(COEFS_PER_NODE, 0.0);
     coefficients[OFFSET_GRAD_WRT_X] = 10.0;
     coefficients[OFFSET_GRAD_WRT_Y] = 20.0;
     coefficients[OFFSET_GRAD_WRT_Z] = 30.0;
     coefficients[OFFSET_DUX_DX] = 40.0;  // Lx
     coefficients[OFFSET_DUY_DY] = 50.0;  // Ly
     coefficients[OFFSET_DUZ_DZ] = 60.0;  // Lz
-    std::vector<double> memory(MEMORY_PER_NODE, 0.0);
-    const double gradient[3][3] = {{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}, {7.0, 8.0, 9.0}};
-    double stress[3][3] = {};
+    std::vector<gf::Real> memory(MEMORY_PER_NODE, 0.0);
+    const gf::Real gradient[3][3] = {{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}, {7.0, 8.0, 9.0}};
+    gf::Real stress[3][3] = {};
 
     compute_pml_non_symmetric_stress(0, gradient, 2.0, 3.0, coefficients.data(), memory.data(),
                                      stress);
@@ -370,8 +372,8 @@ TEST_CASE("cpml_update_strain_memory skips interior elements", "[pml][cpml]") {
     part.pml_displ_new.assign(n_node * 3, 0.2);
     part.rmemory_strain.assign(n_node * MEMORY_PER_NODE, 0.0);
 
-    std::vector<double> D(ngll * ngll, 0.5);
-    std::vector<double> weights(ngll, 1.0);
+    std::vector<gf::Real> D(ngll * ngll, 0.5);
+    std::vector<gf::Real> weights(ngll, 1.0);
 
     cpml_update_strain_memory(part, D.data(), weights.data(), ngll);
 
@@ -395,8 +397,8 @@ TEST_CASE("cpml_update_strain_memory no-op when has_cpml is false", "[pml][cpml]
     part.pml_displ_new.assign(n_node * 3, 0.2);
     part.rmemory_strain.assign(n_node * MEMORY_PER_NODE, 0.0);
 
-    std::vector<double> D(ngll * ngll, 0.5);
-    std::vector<double> weights(ngll, 1.0);
+    std::vector<gf::Real> D(ngll * ngll, 0.5);
+    std::vector<gf::Real> weights(ngll, 1.0);
 
     cpml_update_strain_memory(part, D.data(), weights.data(), ngll);
 

@@ -45,12 +45,12 @@ inline double legendre_p_prime(int n, double x) {
 // Compute GLL nodes (roots of P'_N(x)) via Newton iteration
 // Endpoints always -1 and +1; interior nodes from cos-based initial guess.
 // -----------------------------------------------------------------------
-inline std::vector<double> gll_nodes(int N) {
+inline std::vector<gf::Real> gll_nodes(int N) {
     if (N < 1)
         throw std::invalid_argument("GLL order N must be >= 1");
     int ngl = N + 1;
     /// Compute GLL quadrature nodes on [-1, 1] for polynomial order N.
-    std::vector<double> nodes(ngl);
+    std::vector<gf::Real> nodes(ngl);
     nodes[0] = -1.0;
     nodes[N] = 1.0;
 
@@ -85,12 +85,12 @@ inline std::vector<double> gll_nodes(int N) {
 // GLL weights: 2/(N*(N+1)) for endpoints,
 //              2/(N*(N+1)*P_N(xi)^2) for interior nodes
 // -----------------------------------------------------------------------
-inline std::vector<double> gll_weights(int N, const std::vector<double>& nodes) {
+inline std::vector<gf::Real> gll_weights(int N, const std::vector<gf::Real>& nodes) {
     if (N < 1)
         throw std::invalid_argument("GLL order N must be >= 1");
     int ngl = N + 1;
     /// Compute GLL quadrature weights for polynomial order N.
-    std::vector<double> w(ngl);
+    std::vector<gf::Real> w(ngl);
     for (int i = 0; i < ngl; ++i) {
         double pn = detail::legendre_p(N, nodes[i]);
         w[i] = 2.0 / (N * (N + 1.0) * pn * pn);
@@ -102,14 +102,14 @@ inline std::vector<double> gll_weights(int N, const std::vector<double>& nodes) 
 // Derivative matrix D[i][j] = d(ell_j)/d(xi) at node xi_i
 // D flattened as (N+1)x(N+1) row-major
 // -----------------------------------------------------------------------
-inline std::vector<double> gll_derivative_matrix(int N, const std::vector<double>& nodes) {
+inline std::vector<gf::Real> gll_derivative_matrix(int N, const std::vector<gf::Real>& nodes) {
     if (N < 1)
         throw std::invalid_argument("GLL order N must be >= 1");
     int ngl = N + 1;
     /// Compute GLL differentiation matrix (size NGL×NGL, flat).
-    std::vector<double> D(ngl * ngl, 0.0);
+    std::vector<gf::Real> D(ngl * ngl, 0.0);
     // Precompute Legendre polynomial values at each node
-    std::vector<double> PN(ngl);
+    std::vector<gf::Real> PN(ngl);
     for (int i = 0; i < ngl; ++i) {
         PN[i] = detail::legendre_p(N, nodes[i]);
     }
@@ -136,10 +136,10 @@ inline std::vector<double> gll_derivative_matrix(int N, const std::vector<double
 // -----------------------------------------------------------------------
 // Evaluate all N+1 Lagrange basis polynomials at arbitrary xi in [-1,1]
 // -----------------------------------------------------------------------
-inline std::vector<double> lagrange_basis(double xi, const std::vector<double>& nodes) {
+inline std::vector<gf::Real> lagrange_basis(gf::Real xi, const std::vector<gf::Real>& nodes) {
     int ngl = static_cast<int>(nodes.size());
     /// Evaluate all NGL Lagrange basis polynomials at coordinate xi.
-    std::vector<double> ell(ngl, 1.0);
+    std::vector<gf::Real> ell(ngl, 1.0);
     for (int j = 0; j < ngl; ++j) {
         for (int k = 0; k < ngl; ++k) {
             if (k == j)

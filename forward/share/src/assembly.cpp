@@ -7,9 +7,9 @@
 
 namespace gf {
 
-void scatter_to_rank(const std::vector<double>& local_cell_residual,
+void scatter_to_rank(const std::vector<gf::Real>& local_cell_residual,
                      const std::vector<int32_t>& local_cell2rank_node, int n_local_cell,
-                     int n_node, std::vector<double>& rank_node_residual) {
+                     int n_node, std::vector<gf::Real>& rank_node_residual) {
     // Zero global residual before accumulation
     std::fill(rank_node_residual.begin(), rank_node_residual.end(), 0.0);
 
@@ -25,9 +25,9 @@ void scatter_to_rank(const std::vector<double>& local_cell_residual,
     }
 }
 
-void gather_from_rank(const std::vector<double>& rank_node_field,
+void gather_from_rank(const std::vector<gf::Real>& rank_node_field,
                       const std::vector<int32_t>& local_cell2rank_node, int n_local_cell,
-                      int n_node, std::vector<double>& local_cell_field) {
+                      int n_node, std::vector<gf::Real>& local_cell_field) {
     for (int e = 0; e < n_local_cell; ++e) {
         for (int n = 0; n < n_node; ++n) {
             int node_id = local_cell2rank_node[e * n_node + n];
@@ -42,8 +42,8 @@ void gather_from_rank(const std::vector<double>& rank_node_field,
 
 // ---- Legacy API (for existing tests) ----
 
-void assemble_residual(const std::vector<double>& local_cell_residual, const RankData& rank_data,
-                       std::vector<double>& rank_node_residual) {
+void assemble_residual(const std::vector<gf::Real>& local_cell_residual, const RankData& rank_data,
+                       std::vector<gf::Real>& rank_node_residual) {
     const int ngll = rank_data.ngll;
     const int n_node = ngll * ngll * ngll;
     const int n_dof_per_elem = n_node * 3;
@@ -58,8 +58,8 @@ void assemble_residual(const std::vector<double>& local_cell_residual, const Ran
     }
 }
 
-void add_source_to_rhs(int elem_idx, int gll_i, int gll_j, int gll_k, double fx, double fy,
-                       double fz, const RankData& rank_data, std::vector<double>& rhs) {
+void add_source_to_rhs(int elem_idx, int gll_i, int gll_j, int gll_k, gf::Real fx, gf::Real fy,
+                       gf::Real fz, const RankData& rank_data, std::vector<gf::Real>& rhs) {
     const int ngll = rank_data.ngll;
     const int n_node = ngll * ngll * ngll;
 

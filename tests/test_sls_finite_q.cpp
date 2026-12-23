@@ -15,17 +15,17 @@ namespace {
 struct UnitCubeElement {
     int ngll;
     int n_node;
-    std::vector<double> coordinates;
-    std::vector<double> inverse_jacobian;
-    std::vector<double> jacobian;
-    std::vector<double> lambda;
-    std::vector<double> mu;
-    std::vector<double> derivative_matrix;
-    std::vector<double> weights;
+    std::vector<gf::Real> coordinates;
+    std::vector<gf::Real> inverse_jacobian;
+    std::vector<gf::Real> jacobian;
+    std::vector<gf::Real> lambda;
+    std::vector<gf::Real> mu;
+    std::vector<gf::Real> derivative_matrix;
+    std::vector<gf::Real> weights;
 
     explicit UnitCubeElement(int polynomial_order)
         : ngll(polynomial_order + 1), n_node(ngll * ngll * ngll) {
-        const std::vector<double> nodes = gf::gll_nodes(polynomial_order);
+        const std::vector<gf::Real> nodes = gf::gll_nodes(polynomial_order);
         weights = gf::gll_weights(polynomial_order, nodes);
         derivative_matrix = gf::gll_derivative_matrix(polynomial_order, nodes);
 
@@ -51,7 +51,7 @@ struct UnitCubeElement {
     }
 };
 
-double projection(const std::vector<double>& values, const std::vector<double>& basis) {
+double projection(const std::vector<gf::Real>& values, const std::vector<gf::Real>& basis) {
     double numerator = 0.0;
     double denominator = 0.0;
     for (size_t index = 0; index < values.size(); ++index) {
@@ -76,7 +76,7 @@ std::complex<double> harmonic_modulus_ratio(
     const int steps_per_cycle = static_cast<int>(std::lround(1.0 / (frequency_hz * solver_dt)));
 
     UnitCubeElement element(polynomial_order);
-    std::vector<double> unit_displacement(element.n_node * 3, 0.0);
+    std::vector<gf::Real> unit_displacement(element.n_node * 3, 0.0);
     for (int node = 0; node < element.n_node; ++node) {
         if (mode == StrainMode::Shear) {
             unit_displacement[node * 3 + 1] = element.coordinates[node * 3];
@@ -88,15 +88,15 @@ std::complex<double> harmonic_modulus_ratio(
         }
     }
 
-    std::vector<double> unit_residual(element.n_node * 3, 0.0);
+    std::vector<gf::Real> unit_residual(element.n_node * 3, 0.0);
     gf::compute_element_residual(1, element.inverse_jacobian.data(), element.jacobian.data(),
                                  element.lambda.data(), element.mu.data(),
                                  element.derivative_matrix.data(), element.weights.data(),
                                  element.ngll, unit_displacement.data(), unit_residual.data());
 
-    std::vector<double> tau_sigma(element.n_node * SLS::N_SLS);
-    std::vector<double> tau_epsilon_mu(element.n_node * SLS::N_SLS);
-    std::vector<double> tau_epsilon_kappa(element.n_node * SLS::N_SLS);
+    std::vector<gf::Real> tau_sigma(element.n_node * SLS::N_SLS);
+    std::vector<gf::Real> tau_epsilon_mu(element.n_node * SLS::N_SLS);
+    std::vector<gf::Real> tau_epsilon_kappa(element.n_node * SLS::N_SLS);
     for (int node = 0; node < element.n_node; ++node) {
         for (int mechanism = 0; mechanism < SLS::N_SLS; ++mechanism) {
             const size_t offset = SLS::tau_offset(node, mechanism);
@@ -109,17 +109,17 @@ std::complex<double> harmonic_modulus_ratio(
         }
     }
 
-    std::vector<double> decay(element.n_node * SLS::N_SLS);
-    std::vector<double> forcing_mu(element.n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
-    std::vector<double> forcing_kappa(element.n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> decay(element.n_node * SLS::N_SLS);
+    std::vector<gf::Real> forcing_mu(element.n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
+    std::vector<gf::Real> forcing_kappa(element.n_node * SLS::N_SLS * SLS::FORCING_WEIGHTS);
     SLS::precompute_sls_coefficients(tau_sigma.data(), tau_epsilon_mu.data(),
                                      tau_epsilon_kappa.data(), element.n_node, solver_dt,
                                      decay.data(), forcing_mu.data(), forcing_kappa.data());
 
-    std::vector<double> displacement(element.n_node * 3, 0.0);
-    std::vector<double> residual(element.n_node * 3, 0.0);
-    std::vector<double> memory(element.n_node * SLS::MEMORY_PER_NODE, 0.0);
-    std::vector<double> previous_strain(element.n_node * SLS::VOIGT_COMPONENTS, 0.0);
+    std::vector<gf::Real> displacement(element.n_node * 3, 0.0);
+    std::vector<gf::Real> residual(element.n_node * 3, 0.0);
+    std::vector<gf::Real> memory(element.n_node * SLS::MEMORY_PER_NODE, 0.0);
+    std::vector<gf::Real> previous_strain(element.n_node * SLS::VOIGT_COMPONENTS, 0.0);
     std::complex<double> displacement_spectrum = 0.0;
     std::complex<double> residual_spectrum = 0.0;
 

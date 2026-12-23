@@ -17,6 +17,7 @@
 #   --backend cpu|cuda    Device backend (default: auto-detect)
 #   --target TARGET       Build a specific target
 #   --debug               Compile diagnostic code and tests
+#   --double              Use FP64 for forward solvers (default: FP32)
 #   --clean               Remove selected build directory and rebuild
 #   -j N                  Parallel jobs (default: nproc)
 #   -h, --help            Show this help
@@ -31,6 +32,7 @@ BACKEND="auto"
 TARGET=""
 CLEAN=false
 DEBUG_MODE=OFF
+DOUBLE_PRECISION=OFF
 
 # ── Colors ────────────────────────────────────────────────────────────────
 
@@ -43,12 +45,13 @@ NC='\033[0m'
 
 usage() {
 	cat <<EOF
-Usage: $0 [--backend BACKEND] [--target TARGET] [--debug] [--clean] [-j N]
+Usage: $0 [--backend BACKEND] [--target TARGET] [--debug] [--double] [--clean] [-j N]
 
 Options:
   --backend cpu|cuda    Device backend (default: auto-detect)
   --target TARGET       Build a specific target (e.g. gf_solver_elastic_mpi)
   --debug               Compile diagnostic code and tests (uses build-debug/)
+  --double              Use FP64 for forward solvers (default: FP32)
   --clean               Remove selected build directory and rebuild
   -j N                  Parallel jobs (default: \$(nproc))
   -h, --help            Show this help
@@ -83,7 +86,7 @@ configure() {
 		[ -n "$eigen_root" ] && spack_prefixes="${eigen_root};${spack_prefixes}"
 	fi
 
-	local cmake_args=(-B "$BUILD_DIR" -DGF_DEVICE_BACKEND="$backend" -DDEBUG="$DEBUG_MODE")
+	local cmake_args=(-B "$BUILD_DIR" -DGF_DEVICE_BACKEND="$backend" -DDEBUG="$DEBUG_MODE" -DGF_DOUBLE_PRECISION="$DOUBLE_PRECISION")
 	if [ -n "$spack_prefixes" ]; then
 		cmake_args+=(-DCMAKE_PREFIX_PATH="$spack_prefixes")
 	fi
@@ -111,6 +114,10 @@ while [ $# -gt 0 ]; do
 	--target)
 		TARGET="$2"
 		shift 2
+		;;
+	--double)
+		DOUBLE_PRECISION=ON
+		shift
 		;;
 	--debug)
 		DEBUG_MODE=ON

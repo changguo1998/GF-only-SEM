@@ -22,9 +22,9 @@ __device__ static inline int node_idx(int i, int j, int k, int ngll) {
 // =======================================================================
 
 /// GPU kernel: Newmark predictor — compute predicted displacement u_tilde.
-__global__ void newmark_predict_kernel(double* d_disp_tilde, const double* d_disp,
-                                       const double* d_vel, const double* d_acc, double dt,
-                                       double beta_factor, int n_dof) {
+__global__ void newmark_predict_kernel(gf::Real* d_disp_tilde, const gf::Real* d_disp,
+                                       const gf::Real* d_vel, const gf::Real* d_acc, gf::Real dt,
+                                       gf::Real beta_factor, int n_dof) {
     int i = blockDim.x * blockIdx.x + threadIdx.x;
     if (i < n_dof) {
         d_disp_tilde[i] = d_disp[i] + dt * d_vel[i] + beta_factor * d_acc[i];
@@ -32,13 +32,14 @@ __global__ void newmark_predict_kernel(double* d_disp_tilde, const double* d_dis
 }
 
 /// GPU kernel: apply PML damping to velocity at each GLL node.
-__global__ void pml_damping_kernel(double* d_vel, const double* d_pml, int n_dof, int n_nodes) {
+__global__ void pml_damping_kernel(gf::Real* d_vel, const gf::Real* d_pml, int n_dof,
+                                   int n_nodes) {
     int i = blockDim.x * blockIdx.x + threadIdx.x;
     if (i < n_dof) {
         int node = i / 3;
         if (node < n_nodes) {
-            double d = d_pml[node];
-            if (d > 0.0) {
+            gf::Real d = d_pml[node];
+            if (d > 0.0f) {
                 d_vel[i] -= d * d_vel[i];
             }
         }
@@ -46,15 +47,15 @@ __global__ void pml_damping_kernel(double* d_vel, const double* d_pml, int n_dof
 }
 
 /// GPU kernel: inject source STF into element-local residual.
-__global__ void source_injection_kernel(double* d_residual, const double* d_src_weights,
-                                        double stf_val, int dir, int n_src, int n_node,
+__global__ void source_injection_kernel(gf::Real* d_residual, const gf::Real* d_src_weights,
+                                        gf::Real stf_val, int dir, int n_src, int n_node,
                                         const int* d_src_elem_offsets) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     if (idx < n_src * n_node) {
         int si = idx / n_node;
         int n = idx % n_node;
-        double w = d_src_weights[si * n_node + n];
-        if (w != 0.0) {
+        gf::Real w = d_src_weights[si * n_node + n];
+        if (w != 0.0f) {
             int elem = d_src_elem_offsets[si];
             if (elem >= 0) {
                 int dof_base = (elem * n_node + n) * 3;
@@ -65,22 +66,23 @@ __global__ void source_injection_kernel(double* d_residual, const double* d_src_
 }
 
 /// GPU kernel: Newmark corrector — update displacement, velocity, acceleration.
-__global__ void newmark_correct_kernel(double* d_disp, double* d_vel, double* d_acc,
-                                       const double* d_residual, const double* d_mass, double dt,
-                                       double beta, double gamma, int n_dof, int n_nodes) {
+__global__ void newmark_correct_kernel(gf::Real* d_disp, gf::Real* d_vel, gf::Real* d_acc,
+                                       const gf::Real* d_residual, const gf::Real* d_mass,
+                                       gf::Real dt, gf::Real beta, gf::Real gamma, int n_dof,
+                                       int n_nodes) {
     int i = blockDim.x * blockIdx.x + threadIdx.x;
     if (i < n_dof) {
         int node = i / 3;
         if (node < n_nodes) {
-            double m = d_mass[node];
-            if (m <= 0.0) {
-                d_acc[i] = 0.0;
+            gf::Real m = d_mass[node];
+            if (m <= 0.0f) {
+                d_acc[i] = 0.0f;
                 return;
             }
-            double a_old = d_acc[i];
-            double a_new = d_residual[i] / m;
-            d_disp[i] += dt * d_vel[i] + dt * dt * ((0.5 - beta) * a_old + beta * a_new);
-            d_vel[i] += dt * ((1.0 - gamma) * a_old + gamma * a_new);
+            gf::Real a_old = d_acc[i];
+            gf::Real a_new = d_residual[i] / m;
+            d_disp[i] += dt * d_vel[i] + dt * dt * ((0.5f - beta) * a_old + beta * a_new);
+            d_vel[i] += dt * ((1.0f - gamma) * a_old + gamma * a_new);
             d_acc[i] = a_new;
         }
     }
@@ -93,9 +95,9 @@ __global__ void newmark_correct_kernel(double* d_disp, double* d_vel, double* d_
 /// Scatter element-local residual → global residual.
 /// Uses atomicAdd because multiple elements sharing a physical node (same
 /// node_id) write concurrently to the same destination DOF.
-__global__ void scatter_to_rank_kernel(const double* d_local_cell_residual,
+__global__ void scatter_to_rank_kernel(const gf::Real* d_local_cell_residual,
                                        const int* d_local_cell2rank_node,
-                                       double* d_rank_node_residual, int n_local_cell,
+                                       gf::Real* d_rank_node_residual, int n_local_cell,
                                        int n_node) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     int total = n_local_cell * n_node * 3;
@@ -110,8 +112,8 @@ __global__ void scatter_to_rank_kernel(const double* d_local_cell_residual,
 
 /// Gather global field → element-local.
 /// One-to-one mapping, no atomics needed.
-__global__ void gather_from_rank_kernel(const double* d_rank_node_field,
-                                        const int* d_local_cell2rank_node, double* d_elem_field,
+__global__ void gather_from_rank_kernel(const gf::Real* d_rank_node_field,
+                                        const int* d_local_cell2rank_node, gf::Real* d_elem_field,
                                         int n_local_cell, int n_node) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     int total = n_local_cell * n_node * 3;
@@ -125,12 +127,12 @@ __global__ void gather_from_rank_kernel(const double* d_rank_node_field,
 }
 
 /// PML damping on global velocity (direct — each physical node appears once).
-__global__ void pml_damping_rank_kernel(double* d_rank_node_velocity,
-                                        const double* d_rank_node_damping, int n_rank_node) {
+__global__ void pml_damping_rank_kernel(gf::Real* d_rank_node_velocity,
+                                        const gf::Real* d_rank_node_damping, int n_rank_node) {
     int node_id = blockDim.x * blockIdx.x + threadIdx.x;
     if (node_id < n_rank_node) {
-        double d = d_rank_node_damping[node_id];
-        if (d > 0.0) {
+        gf::Real d = d_rank_node_damping[node_id];
+        if (d > 0.0f) {
             int base = node_id * 3;
             d_rank_node_velocity[base + 0] -= d * d_rank_node_velocity[base + 0];
             d_rank_node_velocity[base + 1] -= d * d_rank_node_velocity[base + 1];
@@ -140,9 +142,9 @@ __global__ void pml_damping_rank_kernel(double* d_rank_node_velocity,
 }
 
 /// Newmark predictor on global arrays.
-__global__ void newmark_predict_rank_kernel(double* d_disp_tilde, const double* d_disp,
-                                            const double* d_vel, const double* d_acc, double dt,
-                                            double beta_factor, int n_rank_dof) {
+__global__ void newmark_predict_rank_kernel(gf::Real* d_disp_tilde, const gf::Real* d_disp,
+                                            const gf::Real* d_vel, const gf::Real* d_acc,
+                                            gf::Real dt, gf::Real beta_factor, int n_rank_dof) {
     int i = blockDim.x * blockIdx.x + threadIdx.x;
     if (i < n_rank_dof) {
         d_disp_tilde[i] = d_disp[i] + dt * d_vel[i] + beta_factor * d_acc[i];
@@ -151,22 +153,22 @@ __global__ void newmark_predict_rank_kernel(double* d_disp_tilde, const double* 
 
 /// Newmark corrector on global arrays.  Uses per-node global mass.
 /// u += dt*v + dt²*((0.5-β)*a_old + β*a_new), v += dt*((1-γ)*a_old + γ*a_new)
-__global__ void newmark_correct_rank_kernel(double* d_disp, double* d_vel, double* d_acc,
-                                            const double* d_residual,
-                                            const double* d_rank_node_mass, double dt, double beta,
-                                            double gamma, int n_rank_dof) {
+__global__ void newmark_correct_rank_kernel(gf::Real* d_disp, gf::Real* d_vel, gf::Real* d_acc,
+                                            const gf::Real* d_residual,
+                                            const gf::Real* d_rank_node_mass, gf::Real dt,
+                                            gf::Real beta, gf::Real gamma, int n_rank_dof) {
     int i = blockDim.x * blockIdx.x + threadIdx.x;
     if (i < n_rank_dof) {
         int node_id = i / 3;
-        double m = d_rank_node_mass[node_id];
-        if (m <= 0.0) {
-            d_acc[i] = 0.0;
+        gf::Real m = d_rank_node_mass[node_id];
+        if (m <= 0.0f) {
+            d_acc[i] = 0.0f;
             return;
         }
-        double a_old = d_acc[i];
-        double a_new = d_residual[i] / m;
-        d_disp[i] += dt * d_vel[i] + dt * dt * ((0.5 - beta) * a_old + beta * a_new);
-        d_vel[i] += dt * ((1.0 - gamma) * a_old + gamma * a_new);
+        gf::Real a_old = d_acc[i];
+        gf::Real a_new = d_residual[i] / m;
+        d_disp[i] += dt * d_vel[i] + dt * dt * ((0.5f - beta) * a_old + beta * a_new);
+        d_vel[i] += dt * ((1.0f - gamma) * a_old + gamma * a_new);
         d_acc[i] = a_new;
     }
 }
@@ -182,8 +184,8 @@ static int grid_blocks(int n, int threads_per_block = 256) {
 }
 
 /// GPU-native Newmark predictor: u_tilde = u + dt*v + dt²/2*(1-2β)*a.
-void cuda_newmark_predict(CudaDeviceState& state, double dt, double beta) {
-    double beta_factor = 0.5 * dt * dt * (1.0 - 2.0 * beta);
+void cuda_newmark_predict(CudaDeviceState& state, gf::Real dt, gf::Real beta) {
+    gf::Real beta_factor = 0.5f * dt * dt * (1.0f - 2.0f * beta);
     if (state.use_global_dof) {
         int n = state.n_rank_node * 3;
         newmark_predict_rank_kernel<<<grid_blocks(n), 256>>>(
@@ -202,9 +204,9 @@ void cuda_newmark_predict(CudaDeviceState& state, double dt, double beta) {
 void cuda_zero_residual(CudaDeviceState& state) {
     if (state.use_global_dof) {
         GF_CUDA_CHECK(
-            cudaMemset(state.d_local_cell_residual, 0, state.n_local_cell_dof * sizeof(double)));
+            cudaMemset(state.d_local_cell_residual, 0, state.n_local_cell_dof * sizeof(gf::Real)));
     } else {
-        GF_CUDA_CHECK(cudaMemset(state.d_residual, 0, state.n_dof * sizeof(double)));
+        GF_CUDA_CHECK(cudaMemset(state.d_residual, 0, state.n_dof * sizeof(gf::Real)));
     }
 }
 
@@ -221,22 +223,22 @@ void cuda_pml_damping(CudaDeviceState& state) {
 }
 
 /// GPU-native: launch source injection kernel.
-void cuda_source_injection(CudaDeviceState& state, int direction, double stf_val,
-                           const double* h_src_weights, int n_src_cell) {
-    if (stf_val == 0.0 || n_src_cell == 0)
+void cuda_source_injection(CudaDeviceState& state, int direction, gf::Real stf_val,
+                           const gf::Real* h_src_weights, int n_src_cell) {
+    if (stf_val == 0.0f || n_src_cell == 0)
         return;
 
     // Upload source weights to device (cached)
-    static double* d_src_weights = nullptr;
+    static gf::Real* d_src_weights = nullptr;
     static int d_src_weights_size = 0;
     int total_weights = n_src_cell * state.n_node;
     if (d_src_weights == nullptr || d_src_weights_size < total_weights) {
         if (d_src_weights)
             cudaFree(d_src_weights);
-        GF_CUDA_CHECK(cudaMalloc(&d_src_weights, total_weights * sizeof(double)));
+        GF_CUDA_CHECK(cudaMalloc(&d_src_weights, total_weights * sizeof(gf::Real)));
         d_src_weights_size = total_weights;
     }
-    GF_CUDA_CHECK(cudaMemcpy(d_src_weights, h_src_weights, total_weights * sizeof(double),
+    GF_CUDA_CHECK(cudaMemcpy(d_src_weights, h_src_weights, total_weights * sizeof(gf::Real),
                              cudaMemcpyHostToDevice));
 
     int block = 256;
@@ -245,14 +247,14 @@ void cuda_source_injection(CudaDeviceState& state, int direction, double stf_val
 
     // Source always injects into element-local residual
     // (with global DOF: local_cell_residual → scatter_to_rank later)
-    double* d_target = state.use_global_dof ? state.d_local_cell_residual : state.d_residual;
+    gf::Real* d_target = state.use_global_dof ? state.d_local_cell_residual : state.d_residual;
     source_injection_kernel<<<grid, block>>>(d_target, d_src_weights, stf_val, direction,
                                              n_src_cell, state.n_node, state.d_src_elem_offsets);
     GF_CUDA_CHECK(cudaGetLastError());
 }
 
 /// GPU-native: launch Newmark corrector kernel.
-void cuda_newmark_correct(CudaDeviceState& state, double dt, double beta, double gamma) {
+void cuda_newmark_correct(CudaDeviceState& state, gf::Real dt, gf::Real beta, gf::Real gamma) {
     if (state.use_global_dof) {
         int n = state.n_rank_node * 3;
         newmark_correct_rank_kernel<<<grid_blocks(n), 256>>>(
@@ -269,32 +271,32 @@ void cuda_newmark_correct(CudaDeviceState& state, double dt, double beta, double
 }
 
 /// GPU-native: copy displacement/velocity/acceleration state to host.
-void cuda_copy_state_to_host(const CudaDeviceState& state, std::vector<double>& h_displacement,
-                             std::vector<double>& h_velocity,
-                             std::vector<double>& h_acceleration) {
+void cuda_copy_state_to_host(const CudaDeviceState& state, std::vector<gf::Real>& h_displacement,
+                             std::vector<gf::Real>& h_velocity,
+                             std::vector<gf::Real>& h_acceleration) {
     if (state.use_global_dof) {
         int n = state.n_rank_node * 3;
         GF_CUDA_CHECK(cudaMemcpy(h_displacement.data(), state.d_rank_node_displacement,
-                                 n * sizeof(double), cudaMemcpyDeviceToHost));
-        GF_CUDA_CHECK(cudaMemcpy(h_velocity.data(), state.d_rank_node_velocity, n * sizeof(double),
-                                 cudaMemcpyDeviceToHost));
+                                 n * sizeof(gf::Real), cudaMemcpyDeviceToHost));
+        GF_CUDA_CHECK(cudaMemcpy(h_velocity.data(), state.d_rank_node_velocity,
+                                 n * sizeof(gf::Real), cudaMemcpyDeviceToHost));
         GF_CUDA_CHECK(cudaMemcpy(h_acceleration.data(), state.d_rank_node_acceleration,
-                                 n * sizeof(double), cudaMemcpyDeviceToHost));
+                                 n * sizeof(gf::Real), cudaMemcpyDeviceToHost));
     } else {
         GF_CUDA_CHECK(cudaMemcpy(h_displacement.data(), state.d_displacement,
-                                 state.n_dof * sizeof(double), cudaMemcpyDeviceToHost));
-        GF_CUDA_CHECK(cudaMemcpy(h_velocity.data(), state.d_velocity, state.n_dof * sizeof(double),
-                                 cudaMemcpyDeviceToHost));
+                                 state.n_dof * sizeof(gf::Real), cudaMemcpyDeviceToHost));
+        GF_CUDA_CHECK(cudaMemcpy(h_velocity.data(), state.d_velocity,
+                                 state.n_dof * sizeof(gf::Real), cudaMemcpyDeviceToHost));
         GF_CUDA_CHECK(cudaMemcpy(h_acceleration.data(), state.d_acceleration,
-                                 state.n_dof * sizeof(double), cudaMemcpyDeviceToHost));
+                                 state.n_dof * sizeof(gf::Real), cudaMemcpyDeviceToHost));
     }
 }
 
-void cuda_copy_state_from_host(CudaDeviceState& state, const std::vector<double>& h_displacement,
-                               const std::vector<double>& h_velocity,
-                               const std::vector<double>& h_acceleration) {
+void cuda_copy_state_from_host(CudaDeviceState& state, const std::vector<gf::Real>& h_displacement,
+                               const std::vector<gf::Real>& h_velocity,
+                               const std::vector<gf::Real>& h_acceleration) {
     if (state.use_global_dof) {
-        const size_t bytes = static_cast<size_t>(state.n_rank_node) * 3 * sizeof(double);
+        const size_t bytes = static_cast<size_t>(state.n_rank_node) * 3 * sizeof(gf::Real);
         GF_CUDA_CHECK(cudaMemcpy(state.d_rank_node_displacement, h_displacement.data(), bytes,
                                  cudaMemcpyHostToDevice));
         GF_CUDA_CHECK(cudaMemcpy(state.d_rank_node_velocity, h_velocity.data(), bytes,
@@ -302,7 +304,7 @@ void cuda_copy_state_from_host(CudaDeviceState& state, const std::vector<double>
         GF_CUDA_CHECK(cudaMemcpy(state.d_rank_node_acceleration, h_acceleration.data(), bytes,
                                  cudaMemcpyHostToDevice));
     } else {
-        const size_t bytes = static_cast<size_t>(state.n_dof) * sizeof(double);
+        const size_t bytes = static_cast<size_t>(state.n_dof) * sizeof(gf::Real);
         GF_CUDA_CHECK(cudaMemcpy(state.d_displacement, h_displacement.data(), bytes,
                                  cudaMemcpyHostToDevice));
         GF_CUDA_CHECK(
@@ -321,7 +323,7 @@ void cuda_scatter_to_rank(CudaDeviceState& state) {
     // which std::fill(rank_node_residual, 0) before += ). Without this, the
     // atomicAdd accumulates across timesteps -> unbounded growth -> explosion.
     GF_CUDA_CHECK(
-        cudaMemset(state.d_rank_node_residual, 0, state.n_rank_node * 3 * sizeof(double)));
+        cudaMemset(state.d_rank_node_residual, 0, state.n_rank_node * 3 * sizeof(gf::Real)));
     scatter_to_rank_kernel<<<grid_blocks(state.n_local_cell_dof), 256>>>(
         state.d_local_cell_residual, state.d_local_cell2rank_node, state.d_rank_node_residual,
         state.n_local_cell, state.n_node);
@@ -351,35 +353,37 @@ void cuda_gather_predicted(CudaDeviceState& state) {
 // (MPI) on host buffers. For single-GPU (GF_NO_MPI) exchange_halo is a no-op,
 // and exchange_patterns is empty, so these are never called.
 
-void cuda_copy_utilde_to_host(const CudaDeviceState& state, double* host_buf) {
+void cuda_copy_utilde_to_host(const CudaDeviceState& state, gf::Real* host_buf) {
     GF_CUDA_CHECK(cudaMemcpy(host_buf, state.d_rank_node_displacement_tilde,
-                             state.n_rank_node * 3 * sizeof(double), cudaMemcpyDeviceToHost));
+                             state.n_rank_node * 3 * sizeof(gf::Real), cudaMemcpyDeviceToHost));
 }
 
 /// Copy predicted displacement from host to device for element kernel.
-void cuda_copy_utilde_from_host(CudaDeviceState& state, const double* host_buf) {
+void cuda_copy_utilde_from_host(CudaDeviceState& state, const gf::Real* host_buf) {
     GF_CUDA_CHECK(cudaMemcpy(state.d_rank_node_displacement_tilde, host_buf,
-                             state.n_rank_node * 3 * sizeof(double), cudaMemcpyHostToDevice));
+                             state.n_rank_node * 3 * sizeof(gf::Real), cudaMemcpyHostToDevice));
 }
 
 /// Copy element residual from device to host after kernel completes.
-void cuda_copy_residual_to_host(const CudaDeviceState& state, double* host_buf) {
+void cuda_copy_residual_to_host(const CudaDeviceState& state, gf::Real* host_buf) {
     if (state.use_global_dof) {
         GF_CUDA_CHECK(cudaMemcpy(host_buf, state.d_rank_node_residual,
-                                 state.n_rank_node * 3 * sizeof(double), cudaMemcpyDeviceToHost));
+                                 state.n_rank_node * 3 * sizeof(gf::Real),
+                                 cudaMemcpyDeviceToHost));
     } else {
-        GF_CUDA_CHECK(cudaMemcpy(host_buf, state.d_residual, state.n_dof * sizeof(double),
+        GF_CUDA_CHECK(cudaMemcpy(host_buf, state.d_residual, state.n_dof * sizeof(gf::Real),
                                  cudaMemcpyDeviceToHost));
     }
 }
 
 /// Copy element residual from host to device (pre-kernel init).
-void cuda_copy_residual_from_host(CudaDeviceState& state, const double* host_buf) {
+void cuda_copy_residual_from_host(CudaDeviceState& state, const gf::Real* host_buf) {
     if (state.use_global_dof) {
         GF_CUDA_CHECK(cudaMemcpy(state.d_rank_node_residual, host_buf,
-                                 state.n_rank_node * 3 * sizeof(double), cudaMemcpyHostToDevice));
+                                 state.n_rank_node * 3 * sizeof(gf::Real),
+                                 cudaMemcpyHostToDevice));
     } else {
-        GF_CUDA_CHECK(cudaMemcpy(state.d_residual, host_buf, state.n_dof * sizeof(double),
+        GF_CUDA_CHECK(cudaMemcpy(state.d_residual, host_buf, state.n_dof * sizeof(gf::Real),
                                  cudaMemcpyHostToDevice));
     }
 }
@@ -390,14 +394,14 @@ void cuda_copy_residual_from_host(CudaDeviceState& state, const double* host_buf
 
 // Per-node update of PML displacement fields.
 // Each thread processes one GLL node in one PML element.
-__global__ void cpml_displ_fields_kernel(double* d_displ_new, double* d_displ_old,
-                                         const double* d_rank_node_displacement,
-                                         const double* d_rank_node_displacement_tilde,
-                                         const double* d_rank_node_velocity,
-                                         const double* d_rank_node_acceleration,
+__global__ void cpml_displ_fields_kernel(gf::Real* d_displ_new, gf::Real* d_displ_old,
+                                         const gf::Real* d_rank_node_displacement,
+                                         const gf::Real* d_rank_node_displacement_tilde,
+                                         const gf::Real* d_rank_node_velocity,
+                                         const gf::Real* d_rank_node_acceleration,
                                          const int* d_local_cell2rank_node,
                                          const int32_t* d_pml_region, int n_local_cell, int n_node,
-                                         double c1, double c2, double half_dt) {
+                                         gf::Real c1, gf::Real c2, gf::Real half_dt) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     if (idx >= n_local_cell * n_node)
         return;
@@ -412,22 +416,20 @@ __global__ void cpml_displ_fields_kernel(double* d_displ_new, double* d_displ_ol
 
     // Match the two CPU-side updates around the Newmark predictor.
     for (int d = 0; d < 3; ++d) {
-        double velocity = d_rank_node_velocity[rank_dof + d];
-        double acceleration = d_rank_node_acceleration[rank_dof + d];
+        gf::Real velocity = d_rank_node_velocity[rank_dof + d];
+        gf::Real acceleration = d_rank_node_acceleration[rank_dof + d];
         d_displ_old[elem_off + d] =
             d_rank_node_displacement[rank_dof + d] + c1 * velocity + c2 * acceleration;
-        double predicted_velocity = velocity + half_dt * acceleration;
+        gf::Real predicted_velocity = velocity + half_dt * acceleration;
         d_displ_new[elem_off + d] =
             d_rank_node_displacement_tilde[rank_dof + d] + c1 * predicted_velocity;
     }
 }
 
 // Per-node update of displacement memory (α-convolution).
-__global__ void cpml_displ_memory_kernel(double* d_rmemory_displ, const double* d_pml_displ_new,
-                                         const double* d_pml_displ_old,
-                                         const double* d_pml_coef_alpha,
-                                         const int32_t* d_pml_region, int n_local_cell,
-                                         int n_node) {
+__global__ void cpml_displ_memory_kernel(
+    gf::Real* d_rmemory_displ, const gf::Real* d_pml_displ_new, const gf::Real* d_pml_displ_old,
+    const gf::Real* d_pml_coef_alpha, const int32_t* d_pml_region, int n_local_cell, int n_node) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     if (idx >= n_local_cell * n_node)
         return;
@@ -442,8 +444,8 @@ __global__ void cpml_displ_memory_kernel(double* d_rmemory_displ, const double* 
     int displ_off = elem_off * 3;
 
     for (int comp = 0; comp < 3; ++comp) {
-        double new_val = d_pml_displ_new[displ_off + comp];
-        double old_val = d_pml_displ_old[displ_off + comp];
+        gf::Real new_val = d_pml_displ_new[displ_off + comp];
+        gf::Real old_val = d_pml_displ_old[displ_off + comp];
         for (int d = 0; d < 3; ++d) {
             int mem_idx = node_mem_off + comp * 3 + d;
             int coef_idx = coef_off + d * 3;
@@ -458,9 +460,9 @@ __global__ void cpml_displ_memory_kernel(double* d_rmemory_displ, const double* 
 // Computes reference-space gradients via diff ops on PML displ fields,
 // transforms to physical gradients, then updates rmemory_strain.
 __global__ void cpml_strain_memory_kernel(
-    double* d_rmemory_strain, const double* d_pml_displ_new, const double* d_pml_displ_old,
-    const double* d_pml_coef_beta, const double* d_pml_coef_alpha, const int32_t* d_pml_region,
-    const double* d_D, const double* dxi_dx, int ngll, int n_local_cell, int n_node) {
+    gf::Real* d_rmemory_strain, const gf::Real* d_pml_displ_new, const gf::Real* d_pml_displ_old,
+    const gf::Real* d_pml_coef_beta, const gf::Real* d_pml_coef_alpha, const int32_t* d_pml_region,
+    const gf::Real* d_D, const gf::Real* dxi_dx, int ngll, int n_local_cell, int n_node) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     if (idx >= n_local_cell * n_node)
         return;
@@ -476,17 +478,17 @@ __global__ void cpml_strain_memory_kernel(
     int k = n % ngll;
 
     // --- 1. Compute reference-space gradients ---
-    double new_dudxi[3] = {0, 0, 0};
-    double new_dudeta[3] = {0, 0, 0};
-    double new_dudzeta[3] = {0, 0, 0};
-    double old_dudxi[3] = {0, 0, 0};
-    double old_dudeta[3] = {0, 0, 0};
-    double old_dudzeta[3] = {0, 0, 0};
+    gf::Real new_dudxi[3] = {0, 0, 0};
+    gf::Real new_dudeta[3] = {0, 0, 0};
+    gf::Real new_dudzeta[3] = {0, 0, 0};
+    gf::Real old_dudxi[3] = {0, 0, 0};
+    gf::Real old_dudeta[3] = {0, 0, 0};
+    gf::Real old_dudzeta[3] = {0, 0, 0};
 
     for (int s = 0; s < ngll; ++s) {
-        double Di_s = d_D[i * ngll + s];
-        double Dj_s = d_D[j * ngll + s];
-        double Dk_s = d_D[k * ngll + s];
+        gf::Real Di_s = d_D[i * ngll + s];
+        gf::Real Dj_s = d_D[j * ngll + s];
+        gf::Real Dk_s = d_D[k * ngll + s];
 
         int n_sjk = (s * ngll + j) * ngll + k;
         int n_isk = (i * ngll + s) * ngll + k;
@@ -500,19 +502,31 @@ __global__ void cpml_strain_memory_kernel(
         int old_ijs = (elem_off + n_ijs) * 3;
 
         for (int dir = 0; dir < 3; ++dir) {
-            new_dudxi[dir] += Di_s * d_pml_displ_new[new_sjk + dir];
-            new_dudeta[dir] += Dj_s * d_pml_displ_new[new_isk + dir];
-            new_dudzeta[dir] += Dk_s * d_pml_displ_new[new_ijs + dir];
-            old_dudxi[dir] += Di_s * d_pml_displ_old[old_sjk + dir];
-            old_dudeta[dir] += Dj_s * d_pml_displ_old[old_isk + dir];
-            old_dudzeta[dir] += Dk_s * d_pml_displ_old[old_ijs + dir];
+            // GLL derivatives annihilate constants. Subtract the center to avoid FP32
+            // cancellation.
+            const gf::Real new_center =
+                gf::single_precision
+                    ? d_pml_displ_new[3 * (elem_off + (i * ngll + j) * ngll + k) + dir]
+                    : 0;
+            new_dudxi[dir] += Di_s * (d_pml_displ_new[new_sjk + dir] - new_center);
+            new_dudeta[dir] += Dj_s * (d_pml_displ_new[new_isk + dir] - new_center);
+            new_dudzeta[dir] += Dk_s * (d_pml_displ_new[new_ijs + dir] - new_center);
+            // GLL derivatives annihilate constants. Subtract the center to avoid FP32
+            // cancellation.
+            const gf::Real old_center =
+                gf::single_precision
+                    ? d_pml_displ_old[3 * (elem_off + (i * ngll + j) * ngll + k) + dir]
+                    : 0;
+            old_dudxi[dir] += Di_s * (d_pml_displ_old[old_sjk + dir] - old_center);
+            old_dudeta[dir] += Dj_s * (d_pml_displ_old[old_isk + dir] - old_center);
+            old_dudzeta[dir] += Dk_s * (d_pml_displ_old[old_ijs + dir] - old_center);
         }
     }
 
     // --- 2. Transform to physical gradients ---
-    const double* dd = &dxi_dx[(elem_off + n) * 9];
-    double new_phys_grad[NUM_GRADIENT_COMPS];
-    double old_phys_grad[NUM_GRADIENT_COMPS];
+    const gf::Real* dd = &dxi_dx[(elem_off + n) * 9];
+    gf::Real new_phys_grad[NUM_GRADIENT_COMPS];
+    gf::Real old_phys_grad[NUM_GRADIENT_COMPS];
 
     for (int comp = 0; comp < 3; ++comp) {
         int c3 = comp * 3;
@@ -534,8 +548,8 @@ __global__ void cpml_strain_memory_kernel(
     // For a derivative along x/y/z, the three memory slots are
     // (alpha of the other two directions, beta of the derivative direction).
     for (int grad = 0; grad < NUM_GRADIENT_COMPS; ++grad) {
-        double new_g = new_phys_grad[grad];
-        double old_g = old_phys_grad[grad];
+        gf::Real new_g = new_phys_grad[grad];
+        gf::Real old_g = old_phys_grad[grad];
         int derivative_dir = grad % NUM_DERIVATIVE_DIRS;
         int alpha_dir0 = (derivative_dir + 1) % NUM_CONV_DIRECTIONS;
         int alpha_dir1 = (derivative_dir + 2) % NUM_CONV_DIRECTIONS;
@@ -568,12 +582,12 @@ __global__ void cpml_strain_memory_kernel(
     // --- 3b. Update LX/LY/LZ memory with alpha convolution ---
     constexpr int ALPHA_PER_DIR = 3;
     size_t base_node = elem_off + n;
-    const double* alpha_base = &d_pml_coef_alpha[base_node * 9];
+    const gf::Real* alpha_base = &d_pml_coef_alpha[base_node * 9];
 
     // LX: alpha_x (CONV_X)
-    double ax0 = alpha_base[CONV_X * ALPHA_PER_DIR + 0];
-    double ax1 = alpha_base[CONV_X * ALPHA_PER_DIR + 1];
-    double ax2 = alpha_base[CONV_X * ALPHA_PER_DIR + 2];
+    gf::Real ax0 = alpha_base[CONV_X * ALPHA_PER_DIR + 0];
+    gf::Real ax1 = alpha_base[CONV_X * ALPHA_PER_DIR + 1];
+    gf::Real ax2 = alpha_base[CONV_X * ALPHA_PER_DIR + 2];
     int lx_grads[] = {DUY_DY, DUY_DZ, DUZ_DY, DUZ_DZ};
     for (int gi = 0; gi < 4; ++gi) {
         int grad = lx_grads[gi];
@@ -584,9 +598,9 @@ __global__ void cpml_strain_memory_kernel(
     }
 
     // LY: alpha_y (CONV_Y)
-    double ay0 = alpha_base[CONV_Y * ALPHA_PER_DIR + 0];
-    double ay1 = alpha_base[CONV_Y * ALPHA_PER_DIR + 1];
-    double ay2 = alpha_base[CONV_Y * ALPHA_PER_DIR + 2];
+    gf::Real ay0 = alpha_base[CONV_Y * ALPHA_PER_DIR + 0];
+    gf::Real ay1 = alpha_base[CONV_Y * ALPHA_PER_DIR + 1];
+    gf::Real ay2 = alpha_base[CONV_Y * ALPHA_PER_DIR + 2];
     int ly_grads[] = {DUX_DX, DUX_DZ, DUZ_DX, DUZ_DZ};
     for (int gi = 0; gi < 4; ++gi) {
         int grad = ly_grads[gi];
@@ -597,9 +611,9 @@ __global__ void cpml_strain_memory_kernel(
     }
 
     // LZ: alpha_z (CONV_Z)
-    double az0 = alpha_base[CONV_Z * ALPHA_PER_DIR + 0];
-    double az1 = alpha_base[CONV_Z * ALPHA_PER_DIR + 1];
-    double az2 = alpha_base[CONV_Z * ALPHA_PER_DIR + 2];
+    gf::Real az0 = alpha_base[CONV_Z * ALPHA_PER_DIR + 0];
+    gf::Real az1 = alpha_base[CONV_Z * ALPHA_PER_DIR + 1];
+    gf::Real az2 = alpha_base[CONV_Z * ALPHA_PER_DIR + 2];
     int lz_grads[] = {DUX_DX, DUX_DY, DUY_DX, DUY_DY};
     for (int gi = 0; gi < 4; ++gi) {
         int grad = lz_grads[gi];
@@ -612,14 +626,14 @@ __global__ void cpml_strain_memory_kernel(
 
 // Per-node acceleration correction (Ā₁…Ā₅).
 // Adds PML contribution to element-local residual.
-__global__ void cpml_accel_kernel(double* d_residual, const double* d_rank_node_displacement,
-                                  const double* d_rank_node_velocity,
-                                  const double* d_rank_node_acceleration,
+__global__ void cpml_accel_kernel(gf::Real* d_residual, const gf::Real* d_rank_node_displacement,
+                                  const gf::Real* d_rank_node_velocity,
+                                  const gf::Real* d_rank_node_acceleration,
                                   const int* d_local_cell2rank_node, const int32_t* d_pml_region,
-                                  const double* d_pml_coef_abar, const double* d_rmemory_displ,
-                                  const double* d_density, const double* d_jacobian,
-                                  const double* d_weights, int ngll, int n_local_cell, int n_node,
-                                  double half_dt) {
+                                  const gf::Real* d_pml_coef_abar, const gf::Real* d_rmemory_displ,
+                                  const gf::Real* d_density, const gf::Real* d_jacobian,
+                                  const gf::Real* d_weights, int ngll, int n_local_cell,
+                                  int n_node, gf::Real half_dt) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
     if (idx >= n_local_cell * n_node)
         return;
@@ -637,34 +651,34 @@ __global__ void cpml_accel_kernel(double* d_residual, const double* d_rank_node_
     int nk = n % ngll;
     int nj = (n / ngll) % ngll;
     int ni = n / (ngll * ngll);
-    double wgll = d_weights[ni] * d_weights[nj] * d_weights[nk];
+    gf::Real wgll = d_weights[ni] * d_weights[nj] * d_weights[nk];
 
     // Coefficients Ā₁…Ā₅
     int node_coef_off = (elem_off + n) * 5;
-    double A1 = d_pml_coef_abar[node_coef_off + 0];
-    double A2 = d_pml_coef_abar[node_coef_off + 1];
-    double A3 = d_pml_coef_abar[node_coef_off + 2];
-    double A4 = d_pml_coef_abar[node_coef_off + 3];
-    double A5 = d_pml_coef_abar[node_coef_off + 4];
+    gf::Real A1 = d_pml_coef_abar[node_coef_off + 0];
+    gf::Real A2 = d_pml_coef_abar[node_coef_off + 1];
+    gf::Real A3 = d_pml_coef_abar[node_coef_off + 2];
+    gf::Real A4 = d_pml_coef_abar[node_coef_off + 3];
+    gf::Real A5 = d_pml_coef_abar[node_coef_off + 4];
 
     // Scale factor: w * ρ * J (matches SPECFEM3D pml_compute_accel_contribution)
-    double rho = d_density[elem_off + n];
-    double jac = d_jacobian[elem_off + n];
-    double rho_val = (rho > 0.0) ? rho : 0.0;
-    double scale = wgll * rho_val * jac;
+    gf::Real rho = d_density[elem_off + n];
+    gf::Real jac = d_jacobian[elem_off + n];
+    gf::Real rho_val = (rho > 0.0f) ? rho : 0.0f;
+    gf::Real scale = wgll * rho_val * jac;
 
     int node_mem_off = (elem_off + n) * 9;
     int elem_resid_off = idx * 3;
 
     for (int comp = 0; comp < 3; ++comp) {
-        double u_val = d_rank_node_displacement[rank_dof + comp];
-        double v_val = d_rank_node_velocity[rank_dof + comp] +
-                       half_dt * d_rank_node_acceleration[rank_dof + comp];
-        double mem_x = d_rmemory_displ[node_mem_off + comp * 3 + 0];
-        double mem_y = d_rmemory_displ[node_mem_off + comp * 3 + 1];
-        double mem_z = d_rmemory_displ[node_mem_off + comp * 3 + 2];
+        gf::Real u_val = d_rank_node_displacement[rank_dof + comp];
+        gf::Real v_val = d_rank_node_velocity[rank_dof + comp] +
+                         half_dt * d_rank_node_acceleration[rank_dof + comp];
+        gf::Real mem_x = d_rmemory_displ[node_mem_off + comp * 3 + 0];
+        gf::Real mem_y = d_rmemory_displ[node_mem_off + comp * 3 + 1];
+        gf::Real mem_z = d_rmemory_displ[node_mem_off + comp * 3 + 2];
 
-        double accel_pml =
+        gf::Real accel_pml =
             scale * (A1 * v_val + A2 * u_val + A3 * mem_x + A4 * mem_y + A5 * mem_z);
         // SPECFEM3D sign: accel -= PML (our residual has negative sign built in)
         d_residual[elem_resid_off + comp] -= accel_pml;
@@ -675,14 +689,14 @@ __global__ void cpml_accel_kernel(double* d_residual, const double* d_rank_node_
 // Host wrappers
 // -----------------------------------------------------------------------
 
-void cuda_cpml_update_displ_fields(CudaDeviceState& state, double solver_dt, int n_node) {
+void cuda_cpml_update_displ_fields(CudaDeviceState& state, gf::Real solver_dt, int n_node) {
     if (!state.has_cpml)
         return;
 
-    constexpr double THETA_CPML = 1.0 / 8.0;
-    double c1 = (1.0 - 2.0 * THETA_CPML) * 0.5 * solver_dt;
-    double c2 = (1.0 - THETA_CPML) * 0.5 * solver_dt * solver_dt;
-    double half_dt = 0.5 * solver_dt;
+    constexpr gf::Real THETA_CPML = 1.0f / 8.0f;
+    gf::Real c1 = (1.0f - 2.0f * THETA_CPML) * 0.5f * solver_dt;
+    gf::Real c2 = (1.0f - THETA_CPML) * 0.5f * solver_dt * solver_dt;
+    gf::Real half_dt = 0.5f * solver_dt;
 
     int n_total = state.n_local_cell * n_node;
     cpml_displ_fields_kernel<<<grid_blocks(n_total), 256>>>(
@@ -719,7 +733,8 @@ void cuda_cpml_update_strain_memory(CudaDeviceState& state, int ngll, int n_node
 }
 
 /// GPU-native: add C-PML acceleration correction to element residual.
-void cuda_cpml_accel_contribution(CudaDeviceState& state, double solver_dt, int ngll, int n_node) {
+void cuda_cpml_accel_contribution(CudaDeviceState& state, gf::Real solver_dt, int ngll,
+                                  int n_node) {
     if (!state.has_cpml)
         return;
 
@@ -728,7 +743,7 @@ void cuda_cpml_accel_contribution(CudaDeviceState& state, double solver_dt, int 
         state.d_local_cell_residual, state.d_rank_node_displacement_tilde,
         state.d_rank_node_velocity, state.d_rank_node_acceleration, state.d_local_cell2rank_node,
         state.d_pml_region, state.d_pml_coef_abar, state.d_rmemory_displ, state.d_density,
-        state.d_jacobian, state.d_weights, ngll, state.n_local_cell, n_node, 0.5 * solver_dt);
+        state.d_jacobian, state.d_weights, ngll, state.n_local_cell, n_node, 0.5f * solver_dt);
     GF_CUDA_CHECK(cudaGetLastError());
 }
 // =======================================================================
@@ -736,13 +751,13 @@ void cuda_cpml_accel_contribution(CudaDeviceState& state, double solver_dt, int 
 // =======================================================================
 
 CudaDeviceState cuda_allocate_state(
-    int n_local_cell, int ngll, const std::vector<double>& mass,
-    const std::vector<double>& pml_damping, const std::vector<double>& dxi_dx,
-    const std::vector<double>& jacobian, const std::vector<double>& lambda_,
-    const std::vector<double>& mu_, const double* h_D, const double* h_weights,
+    int n_local_cell, int ngll, const std::vector<gf::Real>& mass,
+    const std::vector<gf::Real>& pml_damping, const std::vector<gf::Real>& dxi_dx,
+    const std::vector<gf::Real>& jacobian, const std::vector<gf::Real>& lambda_,
+    const std::vector<gf::Real>& mu_, const gf::Real* h_D, const gf::Real* h_weights,
     const ConfigData& cfg, int n_local_cell_dof, const std::vector<int32_t>& local_cell2rank_node,
-    int n_rank_node, const std::vector<double>& rank_node_mass,
-    const std::vector<double>& rank_node_damping) {
+    int n_rank_node, const std::vector<gf::Real>& rank_node_mass,
+    const std::vector<gf::Real>& rank_node_damping) {
     CudaDeviceState state;
     state.n_dof = n_local_cell_dof;
     state.n_local_cell_dof = n_local_cell_dof;
@@ -761,26 +776,26 @@ CudaDeviceState cuda_allocate_state(
         GF_CUDA_CHECK(cudaMemcpy(d_ptr, h_ptr, bytes, cudaMemcpyHostToDevice));
     };
 
-    alloc_d(state.d_mass, state.n_total_nodes * sizeof(double));
-    alloc_d(state.d_pml, state.n_total_nodes * sizeof(double));
-    alloc_d(state.d_dxi_dx, state.n_total_nodes * 9 * sizeof(double));
-    alloc_d(state.d_jacobian, state.n_total_nodes * sizeof(double));
-    alloc_d(state.d_lambda_, state.n_total_nodes * sizeof(double));
-    alloc_d(state.d_mu_, state.n_total_nodes * sizeof(double));
-    int D_bytes = ngll * ngll * sizeof(double);
+    alloc_d(state.d_mass, state.n_total_nodes * sizeof(gf::Real));
+    alloc_d(state.d_pml, state.n_total_nodes * sizeof(gf::Real));
+    alloc_d(state.d_dxi_dx, state.n_total_nodes * 9 * sizeof(gf::Real));
+    alloc_d(state.d_jacobian, state.n_total_nodes * sizeof(gf::Real));
+    alloc_d(state.d_lambda_, state.n_total_nodes * sizeof(gf::Real));
+    alloc_d(state.d_mu_, state.n_total_nodes * sizeof(gf::Real));
+    int D_bytes = ngll * ngll * sizeof(gf::Real);
     alloc_d(state.d_D, D_bytes);
-    alloc_d(state.d_weights, ngll * sizeof(double));
+    alloc_d(state.d_weights, ngll * sizeof(gf::Real));
     if (state.n_src_cell > 0)
         alloc_d(state.d_src_elem_offsets, state.n_src_cell * sizeof(int));
 
-    upload(state.d_mass, mass.data(), state.n_total_nodes * sizeof(double));
-    upload(state.d_pml, pml_damping.data(), state.n_total_nodes * sizeof(double));
-    upload(state.d_dxi_dx, dxi_dx.data(), state.n_total_nodes * 9 * sizeof(double));
-    upload(state.d_jacobian, jacobian.data(), state.n_total_nodes * sizeof(double));
-    upload(state.d_lambda_, lambda_.data(), state.n_total_nodes * sizeof(double));
-    upload(state.d_mu_, mu_.data(), state.n_total_nodes * sizeof(double));
+    upload(state.d_mass, mass.data(), state.n_total_nodes * sizeof(gf::Real));
+    upload(state.d_pml, pml_damping.data(), state.n_total_nodes * sizeof(gf::Real));
+    upload(state.d_dxi_dx, dxi_dx.data(), state.n_total_nodes * 9 * sizeof(gf::Real));
+    upload(state.d_jacobian, jacobian.data(), state.n_total_nodes * sizeof(gf::Real));
+    upload(state.d_lambda_, lambda_.data(), state.n_total_nodes * sizeof(gf::Real));
+    upload(state.d_mu_, mu_.data(), state.n_total_nodes * sizeof(gf::Real));
     upload(state.d_D, h_D, D_bytes);
-    upload(state.d_weights, h_weights, ngll * sizeof(double));
+    upload(state.d_weights, h_weights, ngll * sizeof(gf::Real));
 
     if (state.n_src_cell > 0)
         GF_CUDA_CHECK(cudaMemset(state.d_src_elem_offsets, 0, state.n_src_cell * sizeof(int)));
@@ -791,48 +806,51 @@ CudaDeviceState cuda_allocate_state(
         upload(state.d_local_cell2rank_node, local_cell2rank_node.data(),
                state.n_total_nodes * sizeof(int32_t));
 
-        alloc_d(state.d_rank_node_mass, n_rank_node * sizeof(double));
-        upload(state.d_rank_node_mass, rank_node_mass.data(), n_rank_node * sizeof(double));
+        alloc_d(state.d_rank_node_mass, n_rank_node * sizeof(gf::Real));
+        upload(state.d_rank_node_mass, rank_node_mass.data(), n_rank_node * sizeof(gf::Real));
 
-        alloc_d(state.d_rank_node_damping, n_rank_node * sizeof(double));
-        upload(state.d_rank_node_damping, rank_node_damping.data(), n_rank_node * sizeof(double));
+        alloc_d(state.d_rank_node_damping, n_rank_node * sizeof(gf::Real));
+        upload(state.d_rank_node_damping, rank_node_damping.data(),
+               n_rank_node * sizeof(gf::Real));
 
         // Global state vectors
         int n_glob_dof = n_rank_node * 3;
-        alloc_d(state.d_rank_node_displacement, n_glob_dof * sizeof(double));
-        alloc_d(state.d_rank_node_velocity, n_glob_dof * sizeof(double));
-        alloc_d(state.d_rank_node_acceleration, n_glob_dof * sizeof(double));
-        alloc_d(state.d_rank_node_residual, n_glob_dof * sizeof(double));
-        alloc_d(state.d_rank_node_displacement_tilde, n_glob_dof * sizeof(double));
+        alloc_d(state.d_rank_node_displacement, n_glob_dof * sizeof(gf::Real));
+        alloc_d(state.d_rank_node_velocity, n_glob_dof * sizeof(gf::Real));
+        alloc_d(state.d_rank_node_acceleration, n_glob_dof * sizeof(gf::Real));
+        alloc_d(state.d_rank_node_residual, n_glob_dof * sizeof(gf::Real));
+        alloc_d(state.d_rank_node_displacement_tilde, n_glob_dof * sizeof(gf::Real));
 
-        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_displacement, 0, n_glob_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_velocity, 0, n_glob_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_acceleration, 0, n_glob_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_residual, 0, n_glob_dof * sizeof(double)));
         GF_CUDA_CHECK(
-            cudaMemset(state.d_rank_node_displacement_tilde, 0, n_glob_dof * sizeof(double)));
+            cudaMemset(state.d_rank_node_displacement, 0, n_glob_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_velocity, 0, n_glob_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(
+            cudaMemset(state.d_rank_node_acceleration, 0, n_glob_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(cudaMemset(state.d_rank_node_residual, 0, n_glob_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(
+            cudaMemset(state.d_rank_node_displacement_tilde, 0, n_glob_dof * sizeof(gf::Real)));
 
         // Element-local temp arrays for kernel
-        alloc_d(state.d_local_cell_displacement, n_local_cell_dof * sizeof(double));
-        alloc_d(state.d_local_cell_residual, n_local_cell_dof * sizeof(double));
+        alloc_d(state.d_local_cell_displacement, n_local_cell_dof * sizeof(gf::Real));
+        alloc_d(state.d_local_cell_residual, n_local_cell_dof * sizeof(gf::Real));
         GF_CUDA_CHECK(
-            cudaMemset(state.d_local_cell_displacement, 0, n_local_cell_dof * sizeof(double)));
+            cudaMemset(state.d_local_cell_displacement, 0, n_local_cell_dof * sizeof(gf::Real)));
         GF_CUDA_CHECK(
-            cudaMemset(state.d_local_cell_residual, 0, n_local_cell_dof * sizeof(double)));
+            cudaMemset(state.d_local_cell_residual, 0, n_local_cell_dof * sizeof(gf::Real)));
     } else {
         // --- Legacy element-local state ---
-        alloc_d(state.d_displacement, n_local_cell_dof * sizeof(double));
-        alloc_d(state.d_velocity, n_local_cell_dof * sizeof(double));
-        alloc_d(state.d_acceleration, n_local_cell_dof * sizeof(double));
-        alloc_d(state.d_residual, n_local_cell_dof * sizeof(double));
-        alloc_d(state.d_displacement_tilde, n_local_cell_dof * sizeof(double));
+        alloc_d(state.d_displacement, n_local_cell_dof * sizeof(gf::Real));
+        alloc_d(state.d_velocity, n_local_cell_dof * sizeof(gf::Real));
+        alloc_d(state.d_acceleration, n_local_cell_dof * sizeof(gf::Real));
+        alloc_d(state.d_residual, n_local_cell_dof * sizeof(gf::Real));
+        alloc_d(state.d_displacement_tilde, n_local_cell_dof * sizeof(gf::Real));
 
-        GF_CUDA_CHECK(cudaMemset(state.d_displacement, 0, n_local_cell_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_velocity, 0, n_local_cell_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_acceleration, 0, n_local_cell_dof * sizeof(double)));
-        GF_CUDA_CHECK(cudaMemset(state.d_residual, 0, n_local_cell_dof * sizeof(double)));
+        GF_CUDA_CHECK(cudaMemset(state.d_displacement, 0, n_local_cell_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(cudaMemset(state.d_velocity, 0, n_local_cell_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(cudaMemset(state.d_acceleration, 0, n_local_cell_dof * sizeof(gf::Real)));
+        GF_CUDA_CHECK(cudaMemset(state.d_residual, 0, n_local_cell_dof * sizeof(gf::Real)));
         GF_CUDA_CHECK(
-            cudaMemset(state.d_displacement_tilde, 0, n_local_cell_dof * sizeof(double)));
+            cudaMemset(state.d_displacement_tilde, 0, n_local_cell_dof * sizeof(gf::Real)));
     }
 
     state.allocated = true;
@@ -855,15 +873,15 @@ void cuda_upload_cpml_data(CudaDeviceState& state, const RankData& part, int n_n
     int n_pml_nodes = part.n_local_cell * n_node;
 
     upload(state.d_pml_region, part.pml_region, sizeof(int32_t));
-    upload(state.d_pml_coef_alpha, part.pml_coef_alpha, sizeof(double));
-    upload(state.d_pml_coef_beta, part.pml_coef_beta, sizeof(double));
-    upload(state.d_pml_coef_abar, part.pml_coef_abar, sizeof(double));
-    upload(state.d_pml_coef_strain, part.pml_coef_strain, sizeof(double));
-    upload(state.d_pml_displ_old, part.pml_displ_old, sizeof(double));
-    upload(state.d_pml_displ_new, part.pml_displ_new, sizeof(double));
-    upload(state.d_rmemory_displ, part.rmemory_displ, sizeof(double));
-    upload(state.d_rmemory_strain, part.rmemory_strain, sizeof(double));
-    upload(state.d_density, part.density, sizeof(double));
+    upload(state.d_pml_coef_alpha, part.pml_coef_alpha, sizeof(gf::Real));
+    upload(state.d_pml_coef_beta, part.pml_coef_beta, sizeof(gf::Real));
+    upload(state.d_pml_coef_abar, part.pml_coef_abar, sizeof(gf::Real));
+    upload(state.d_pml_coef_strain, part.pml_coef_strain, sizeof(gf::Real));
+    upload(state.d_pml_displ_old, part.pml_displ_old, sizeof(gf::Real));
+    upload(state.d_pml_displ_new, part.pml_displ_new, sizeof(gf::Real));
+    upload(state.d_rmemory_displ, part.rmemory_displ, sizeof(gf::Real));
+    upload(state.d_rmemory_strain, part.rmemory_strain, sizeof(gf::Real));
+    upload(state.d_density, part.density, sizeof(gf::Real));
 
     state.n_pml_nodes_used = n_pml_nodes;
     state.has_cpml = true;
@@ -874,13 +892,17 @@ void cuda_copy_cpml_to_host(const CudaDeviceState& state, RankData& part) {
         return;
 
     GF_CUDA_CHECK(cudaMemcpy(part.pml_displ_old.data(), state.d_pml_displ_old,
-                             part.pml_displ_old.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.pml_displ_old.size() * sizeof(gf::Real),
+                             cudaMemcpyDeviceToHost));
     GF_CUDA_CHECK(cudaMemcpy(part.pml_displ_new.data(), state.d_pml_displ_new,
-                             part.pml_displ_new.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.pml_displ_new.size() * sizeof(gf::Real),
+                             cudaMemcpyDeviceToHost));
     GF_CUDA_CHECK(cudaMemcpy(part.rmemory_displ.data(), state.d_rmemory_displ,
-                             part.rmemory_displ.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.rmemory_displ.size() * sizeof(gf::Real),
+                             cudaMemcpyDeviceToHost));
     GF_CUDA_CHECK(cudaMemcpy(part.rmemory_strain.data(), state.d_rmemory_strain,
-                             part.rmemory_strain.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.rmemory_strain.size() * sizeof(gf::Real),
+                             cudaMemcpyDeviceToHost));
 }
 
 /// Free C-PML device buffers allocated by cuda_allocate_state.
@@ -923,11 +945,11 @@ void cuda_upload_sls_data(CudaDeviceState& state, const RankData& part, int n_no
         }
     };
 
-    upload(state.d_rmemory_sls, part.rmemory_sls, sizeof(double));
-    upload(state.d_strain_old, part.strain_old, sizeof(double));
-    upload(state.d_sls_decay, part.sls_decay, sizeof(double));
-    upload(state.d_sls_forcing_mu, part.sls_forcing_mu, sizeof(double));
-    upload(state.d_sls_forcing_kappa, part.sls_forcing_kappa, sizeof(double));
+    upload(state.d_rmemory_sls, part.rmemory_sls, sizeof(gf::Real));
+    upload(state.d_strain_old, part.strain_old, sizeof(gf::Real));
+    upload(state.d_sls_decay, part.sls_decay, sizeof(gf::Real));
+    upload(state.d_sls_forcing_mu, part.sls_forcing_mu, sizeof(gf::Real));
+    upload(state.d_sls_forcing_kappa, part.sls_forcing_kappa, sizeof(gf::Real));
 
     state.has_attenuation = true;
 }
@@ -936,9 +958,9 @@ void cuda_copy_sls_to_host(const CudaDeviceState& state, RankData& part) {
     if (!state.has_attenuation)
         return;
     GF_CUDA_CHECK(cudaMemcpy(part.rmemory_sls.data(), state.d_rmemory_sls,
-                             part.rmemory_sls.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.rmemory_sls.size() * sizeof(gf::Real), cudaMemcpyDeviceToHost));
     GF_CUDA_CHECK(cudaMemcpy(part.strain_old.data(), state.d_strain_old,
-                             part.strain_old.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                             part.strain_old.size() * sizeof(gf::Real), cudaMemcpyDeviceToHost));
 }
 
 /// Free SLS attenuation device buffers.

@@ -16,28 +16,38 @@ namespace gf {
 // 1. Reference-space displacement gradient (GLL derivative)
 // ---------------------------------------------------------------------------
 __device__ inline void compute_reference_gradient(int i, int j, int k, int NGLL,
-                                                   const double* __restrict__ D,
-                                                   const double* __restrict__ elem_u,
-                                                   double* __restrict__ dudxi,
-                                                   double* __restrict__ dudeta,
-                                                   double* __restrict__ dudzeta) {
-    dudxi[0] = 0.0;   dudxi[1] = 0.0;   dudxi[2] = 0.0;
-    dudeta[0] = 0.0;  dudeta[1] = 0.0;  dudeta[2] = 0.0;
-    dudzeta[0] = 0.0; dudzeta[1] = 0.0; dudzeta[2] = 0.0;
+                                                  const gf::Real* __restrict__ D,
+                                                  const gf::Real* __restrict__ elem_u,
+                                                  gf::Real* __restrict__ dudxi,
+                                                  gf::Real* __restrict__ dudeta,
+                                                  gf::Real* __restrict__ dudzeta) {
+    dudxi[0] = 0.0f;
+    dudxi[1] = 0.0f;
+    dudxi[2] = 0.0f;
+    dudeta[0] = 0.0f;
+    dudeta[1] = 0.0f;
+    dudeta[2] = 0.0f;
+    dudzeta[0] = 0.0f;
+    dudzeta[1] = 0.0f;
+    dudzeta[2] = 0.0f;
 
     for (int s = 0; s < NGLL; ++s) {
-        const double Di_s = D[i * NGLL + s];
-        const double Dj_s = D[j * NGLL + s];
-        const double Dk_s = D[k * NGLL + s];
+        const gf::Real Di_s = D[i * NGLL + s];
+        const gf::Real Dj_s = D[j * NGLL + s];
+        const gf::Real Dk_s = D[k * NGLL + s];
 
         const int n_sjk = (s * NGLL + j) * NGLL + k;
         const int n_isk = (i * NGLL + s) * NGLL + k;
         const int n_ijs = (i * NGLL + j) * NGLL + s;
 
         for (int dir = 0; dir < 3; ++dir) {
-            dudxi[dir]   += Di_s * elem_u[3 * n_sjk + dir];
-            dudeta[dir]  += Dj_s * elem_u[3 * n_isk + dir];
-            dudzeta[dir] += Dk_s * elem_u[3 * n_ijs + dir];
+            // GLL derivatives annihilate constants. Subtract the center to avoid FP32
+            // cancellation.
+            const gf::Real u_center =
+                gf::single_precision ? elem_u[3 * ((i * NGLL + j) * NGLL + k) + dir] : 0;
+            dudxi[dir] += Di_s * (elem_u[3 * n_sjk + dir] - u_center);
+            dudeta[dir] += Dj_s * (elem_u[3 * n_isk + dir] - u_center);
+            dudzeta[dir] += Dk_s * (elem_u[3 * n_ijs + dir] - u_center);
         }
     }
 }
@@ -45,11 +55,9 @@ __device__ inline void compute_reference_gradient(int i, int j, int k, int NGLL,
 // ---------------------------------------------------------------------------
 // 2. Transform reference gradient → physical gradient
 // ---------------------------------------------------------------------------
-__device__ inline void transform_to_physical(const double dudxi[3],
-                                              const double dudeta[3],
-                                              const double dudzeta[3],
-                                              const double dd[9],
-                                              double du_dx[3][3]) {
+__device__ inline void transform_to_physical(const gf::Real dudxi[3], const gf::Real dudeta[3],
+                                             const gf::Real dudzeta[3], const gf::Real dd[9],
+                                             gf::Real du_dx[3][3]) {
     for (int comp = 0; comp < 3; ++comp) {
         du_dx[comp][0] = dudxi[comp] * dd[0] + dudeta[comp] * dd[1] + dudzeta[comp] * dd[2];
         du_dx[comp][1] = dudxi[comp] * dd[3] + dudeta[comp] * dd[4] + dudzeta[comp] * dd[5];
@@ -60,13 +68,13 @@ __device__ inline void transform_to_physical(const double dudxi[3],
 // ---------------------------------------------------------------------------
 // 3. C-PML strain correction
 // ---------------------------------------------------------------------------
-__device__ inline void apply_cpml_strain_correction(int global_node,
-                                                     const int32_t* pml_region,
-                                                     int elem_index,
-                                                     const double* pml_coef_strain,
-                                                     const double* rmemory_strain,
-                                                     double du_dx[3][3]) {
-    if (!pml_region || pml_region[elem_index] == 0) return;
+__device__ inline void apply_cpml_strain_correction(int global_node, const int32_t* pml_region,
+                                                    int elem_index,
+                                                    const gf::Real* pml_coef_strain,
+                                                    const gf::Real* rmemory_strain,
+                                                    gf::Real du_dx[3][3]) {
+    if (!pml_region || pml_region[elem_index] == 0)
+        return;
 
     using namespace CpmlStrain;
     StrainCoefficients coef = load_strain_coefficients(pml_coef_strain, global_node);
@@ -74,119 +82,119 @@ __device__ inline void apply_cpml_strain_correction(int global_node,
     // Off-diagonal: duy/dx — corrected by grad_wrt_x (lijk z,y,x)
     {
         constexpr int comp = DUY;
-        double grad = du_dx[comp][DX];
+        gf::Real grad = du_dx[comp][DX];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DX), 0);
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        du_dx[comp][DX] = coef.grad_wrt_x.gradient_prefactor * grad
-                        + coef.grad_wrt_x.memory_coef_conv_dir0 * mem_z
-                        + coef.grad_wrt_x.memory_coef_conv_dir1 * mem_y
-                        + coef.grad_wrt_x.memory_coef_conv_dir2 * mem_x;
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        du_dx[comp][DX] = coef.grad_wrt_x.gradient_prefactor * grad +
+                          coef.grad_wrt_x.memory_coef_conv_dir0 * mem_z +
+                          coef.grad_wrt_x.memory_coef_conv_dir1 * mem_y +
+                          coef.grad_wrt_x.memory_coef_conv_dir2 * mem_x;
     }
     // Off-diagonal: duz/dx — corrected by grad_wrt_x (lijk z,y,x)
     {
         constexpr int comp = DUZ;
-        double grad = du_dx[comp][DX];
+        gf::Real grad = du_dx[comp][DX];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DX), 0);
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        du_dx[comp][DX] = coef.grad_wrt_x.gradient_prefactor * grad
-                        + coef.grad_wrt_x.memory_coef_conv_dir0 * mem_z
-                        + coef.grad_wrt_x.memory_coef_conv_dir1 * mem_y
-                        + coef.grad_wrt_x.memory_coef_conv_dir2 * mem_x;
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        du_dx[comp][DX] = coef.grad_wrt_x.gradient_prefactor * grad +
+                          coef.grad_wrt_x.memory_coef_conv_dir0 * mem_z +
+                          coef.grad_wrt_x.memory_coef_conv_dir1 * mem_y +
+                          coef.grad_wrt_x.memory_coef_conv_dir2 * mem_x;
     }
 
     // Off-diagonal: dux/dy — corrected by grad_wrt_y (lijk x,z,y)
     {
         constexpr int comp = DUX;
-        double grad = du_dx[comp][DY];
+        gf::Real grad = du_dx[comp][DY];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DY), 0);
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        du_dx[comp][DY] = coef.grad_wrt_y.gradient_prefactor * grad
-                        + coef.grad_wrt_y.memory_coef_conv_dir0 * mem_x
-                        + coef.grad_wrt_y.memory_coef_conv_dir1 * mem_z
-                        + coef.grad_wrt_y.memory_coef_conv_dir2 * mem_y;
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        du_dx[comp][DY] = coef.grad_wrt_y.gradient_prefactor * grad +
+                          coef.grad_wrt_y.memory_coef_conv_dir0 * mem_x +
+                          coef.grad_wrt_y.memory_coef_conv_dir1 * mem_z +
+                          coef.grad_wrt_y.memory_coef_conv_dir2 * mem_y;
     }
     // Off-diagonal: duz/dy — corrected by grad_wrt_y (lijk x,z,y)
     {
         constexpr int comp = DUZ;
-        double grad = du_dx[comp][DY];
+        gf::Real grad = du_dx[comp][DY];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DY), 0);
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        du_dx[comp][DY] = coef.grad_wrt_y.gradient_prefactor * grad
-                        + coef.grad_wrt_y.memory_coef_conv_dir0 * mem_x
-                        + coef.grad_wrt_y.memory_coef_conv_dir1 * mem_z
-                        + coef.grad_wrt_y.memory_coef_conv_dir2 * mem_y;
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        du_dx[comp][DY] = coef.grad_wrt_y.gradient_prefactor * grad +
+                          coef.grad_wrt_y.memory_coef_conv_dir0 * mem_x +
+                          coef.grad_wrt_y.memory_coef_conv_dir1 * mem_z +
+                          coef.grad_wrt_y.memory_coef_conv_dir2 * mem_y;
     }
 
     // Off-diagonal: dux/dz — corrected by grad_wrt_z (lijk x,y,z)
     {
         constexpr int comp = DUX;
-        double grad = du_dx[comp][DZ];
+        gf::Real grad = du_dx[comp][DZ];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DZ), 0);
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        du_dx[comp][DZ] = coef.grad_wrt_z.gradient_prefactor * grad
-                        + coef.grad_wrt_z.memory_coef_conv_dir0 * mem_x
-                        + coef.grad_wrt_z.memory_coef_conv_dir1 * mem_y
-                        + coef.grad_wrt_z.memory_coef_conv_dir2 * mem_z;
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        du_dx[comp][DZ] = coef.grad_wrt_z.gradient_prefactor * grad +
+                          coef.grad_wrt_z.memory_coef_conv_dir0 * mem_x +
+                          coef.grad_wrt_z.memory_coef_conv_dir1 * mem_y +
+                          coef.grad_wrt_z.memory_coef_conv_dir2 * mem_z;
     }
     // Off-diagonal: duy/dz — corrected by grad_wrt_z (lijk x,y,z)
     {
         constexpr int comp = DUY;
-        double grad = du_dx[comp][DZ];
+        gf::Real grad = du_dx[comp][DZ];
         size_t m_base = strain_memory_offset(global_node, gradient_of(comp, DZ), 0);
-        double mem_x = rmemory_strain[m_base + CONV_X];
-        double mem_y = rmemory_strain[m_base + CONV_Y];
-        double mem_z = rmemory_strain[m_base + CONV_Z];
-        du_dx[comp][DZ] = coef.grad_wrt_z.gradient_prefactor * grad
-                        + coef.grad_wrt_z.memory_coef_conv_dir0 * mem_x
-                        + coef.grad_wrt_z.memory_coef_conv_dir1 * mem_y
-                        + coef.grad_wrt_z.memory_coef_conv_dir2 * mem_z;
+        gf::Real mem_x = rmemory_strain[m_base + CONV_X];
+        gf::Real mem_y = rmemory_strain[m_base + CONV_Y];
+        gf::Real mem_z = rmemory_strain[m_base + CONV_Z];
+        du_dx[comp][DZ] = coef.grad_wrt_z.gradient_prefactor * grad +
+                          coef.grad_wrt_z.memory_coef_conv_dir0 * mem_x +
+                          coef.grad_wrt_z.memory_coef_conv_dir1 * mem_y +
+                          coef.grad_wrt_z.memory_coef_conv_dir2 * mem_z;
     }
 
     // Diagonal: dux/dx — corrected by dux_dx (lx)
     {
-        double grad = du_dx[DUX][DX];
+        gf::Real grad = du_dx[DUX][DX];
         size_t m_off = strain_memory_offset(global_node, DUX_DX, CONV_X);
-        double mem_x = rmemory_strain[m_off];
-        du_dx[DUX][DX] = coef.dux_dx.gradient_prefactor * grad
-                       + coef.dux_dx.memory_coef_local_dir * mem_x;
+        gf::Real mem_x = rmemory_strain[m_off];
+        du_dx[DUX][DX] =
+            coef.dux_dx.gradient_prefactor * grad + coef.dux_dx.memory_coef_local_dir * mem_x;
     }
 
     // Diagonal: duy/dy — corrected by duy_dy (ly)
     {
-        double grad = du_dx[DUY][DY];
+        gf::Real grad = du_dx[DUY][DY];
         size_t m_off = strain_memory_offset(global_node, DUY_DY, CONV_Y);
-        double mem_y = rmemory_strain[m_off];
-        du_dx[DUY][DY] = coef.duy_dy.gradient_prefactor * grad
-                       + coef.duy_dy.memory_coef_local_dir * mem_y;
+        gf::Real mem_y = rmemory_strain[m_off];
+        du_dx[DUY][DY] =
+            coef.duy_dy.gradient_prefactor * grad + coef.duy_dy.memory_coef_local_dir * mem_y;
     }
 
     // Diagonal: duz/dz — corrected by duz_dz (lz)
     {
-        double grad = du_dx[DUZ][DZ];
+        gf::Real grad = du_dx[DUZ][DZ];
         size_t m_off = strain_memory_offset(global_node, DUZ_DZ, CONV_Z);
-        double mem_z = rmemory_strain[m_off];
-        du_dx[DUZ][DZ] = coef.duz_dz.gradient_prefactor * grad
-                       + coef.duz_dz.memory_coef_local_dir * mem_z;
+        gf::Real mem_z = rmemory_strain[m_off];
+        du_dx[DUZ][DZ] =
+            coef.duz_dz.gradient_prefactor * grad + coef.duz_dz.memory_coef_local_dir * mem_z;
     }
 }
 
 // ---------------------------------------------------------------------------
 // 4. Symmetric strain tensor
 // ---------------------------------------------------------------------------
-__device__ inline void compute_strain_tensor(const double du_dx[3][3], double eps[3][3]) {
+__device__ inline void compute_strain_tensor(const gf::Real du_dx[3][3], gf::Real eps[3][3]) {
     for (int l = 0; l < 3; ++l) {
         for (int m = 0; m < 3; ++m) {
-            eps[l][m] = 0.5 * (du_dx[l][m] + du_dx[m][l]);
+            eps[l][m] = 0.5f * (du_dx[l][m] + du_dx[m][l]);
         }
     }
 }
@@ -194,25 +202,25 @@ __device__ inline void compute_strain_tensor(const double du_dx[3][3], double ep
 // ---------------------------------------------------------------------------
 // 5. Residual scatter with atomicAdd (CUDA)
 // ---------------------------------------------------------------------------
-__device__ inline void scatter_residual(int i, int j, int k, int NGLL,
-                                         const double sigma[3][3],
-                                         const double dd[9],
-                                         const double* __restrict__ D,
-                                         const double* __restrict__ weights,
-                                         double jacobian_det,
-                                         int elem_offset,
-                                         double* __restrict__ elem_r) {
-    const double factor = jacobian_det * weights[i] * weights[j] * weights[k];
+__device__ inline void scatter_residual(int i, int j, int k, int NGLL, const gf::Real sigma[3][3],
+                                        const gf::Real dd[9], const gf::Real* __restrict__ D,
+                                        const gf::Real* __restrict__ weights,
+                                        gf::Real jacobian_det, int elem_offset,
+                                        gf::Real* __restrict__ elem_r) {
+    const gf::Real factor = jacobian_det * weights[i] * weights[j] * weights[k];
 
     // --- ξ-direction ---
     for (int s = 0; s < NGLL; ++s) {
-        const double Dis = D[i * NGLL + s];
-        const double gradN[3] = {Dis * dd[0], Dis * dd[3], Dis * dd[6]};
+        const gf::Real Dis = D[i * NGLL + s];
+        const gf::Real gradN[3] = {Dis * dd[0], Dis * dd[3], Dis * dd[6]};
         const int base = 3 * (elem_offset + (s * NGLL + j) * NGLL + k);
 
-        double r0 = -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
-        double r1 = -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
-        double r2 = -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
+        gf::Real r0 =
+            -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
+        gf::Real r1 =
+            -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
+        gf::Real r2 =
+            -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
 
         atomicAdd(&elem_r[base + 0], r0);
         atomicAdd(&elem_r[base + 1], r1);
@@ -221,13 +229,16 @@ __device__ inline void scatter_residual(int i, int j, int k, int NGLL,
 
     // --- η-direction ---
     for (int s = 0; s < NGLL; ++s) {
-        const double Djs = D[j * NGLL + s];
-        const double gradN[3] = {Djs * dd[1], Djs * dd[4], Djs * dd[7]};
+        const gf::Real Djs = D[j * NGLL + s];
+        const gf::Real gradN[3] = {Djs * dd[1], Djs * dd[4], Djs * dd[7]};
         const int base = 3 * (elem_offset + (i * NGLL + s) * NGLL + k);
 
-        double r0 = -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
-        double r1 = -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
-        double r2 = -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
+        gf::Real r0 =
+            -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
+        gf::Real r1 =
+            -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
+        gf::Real r2 =
+            -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
 
         atomicAdd(&elem_r[base + 0], r0);
         atomicAdd(&elem_r[base + 1], r1);
@@ -236,13 +247,16 @@ __device__ inline void scatter_residual(int i, int j, int k, int NGLL,
 
     // --- ζ-direction ---
     for (int s = 0; s < NGLL; ++s) {
-        const double Dks = D[k * NGLL + s];
-        const double gradN[3] = {Dks * dd[2], Dks * dd[5], Dks * dd[8]};
+        const gf::Real Dks = D[k * NGLL + s];
+        const gf::Real gradN[3] = {Dks * dd[2], Dks * dd[5], Dks * dd[8]};
         const int base = 3 * (elem_offset + (i * NGLL + j) * NGLL + s);
 
-        double r0 = -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
-        double r1 = -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
-        double r2 = -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
+        gf::Real r0 =
+            -(sigma[0][0] * gradN[0] + sigma[1][0] * gradN[1] + sigma[2][0] * gradN[2]) * factor;
+        gf::Real r1 =
+            -(sigma[0][1] * gradN[0] + sigma[1][1] * gradN[1] + sigma[2][1] * gradN[2]) * factor;
+        gf::Real r2 =
+            -(sigma[0][2] * gradN[0] + sigma[1][2] * gradN[1] + sigma[2][2] * gradN[2]) * factor;
 
         atomicAdd(&elem_r[base + 0], r0);
         atomicAdd(&elem_r[base + 1], r1);
@@ -260,49 +274,50 @@ __device__ inline void scatter_residual(int i, int j, int k, int NGLL,
 /// stress tensor passed to the standard scatter_residual.
 ///
 /// This replaces the symmetric-strain path for PML elements.
-__device__ inline void compute_pml_non_symmetric_stress(int global_node, const double du_dx[3][3],
-                                             double lambda, double mu,
-                                             const double* pml_coef_strain,
-                                             const double* rmemory_strain,
-                                             double sigma[3][3]) {
+__device__ inline void compute_pml_non_symmetric_stress(
+    int global_node, const gf::Real du_dx[3][3], gf::Real lambda, gf::Real mu,
+    const gf::Real* pml_coef_strain, const gf::Real* rmemory_strain, gf::Real sigma[3][3]) {
     using namespace CpmlStrain;
     StrainCoefficients c = load_strain_coefficients(pml_coef_strain, global_node);
 
-    auto mem = [&](int comp, int dir) -> std::tuple<double, double, double> {
+    auto mem = [&](int comp, int dir) -> std::tuple<gf::Real, gf::Real, gf::Real> {
         size_t b = strain_memory_offset(global_node, gradient_of(comp, dir), 0);
         return {rmemory_strain[b + CONV_X], rmemory_strain[b + CONV_Y],
                 rmemory_strain[b + CONV_Z]};
     };
 
-    double Gx = c.grad_wrt_x.gradient_prefactor;
-    double Mxz = c.grad_wrt_x.memory_coef_conv_dir0;
-    double Mxy = c.grad_wrt_x.memory_coef_conv_dir1;
-    double Mxx = c.grad_wrt_x.memory_coef_conv_dir2;
-    double Gy = c.grad_wrt_y.gradient_prefactor;
-    double Myx = c.grad_wrt_y.memory_coef_conv_dir0;
-    double Myy = c.grad_wrt_y.memory_coef_conv_dir1;
-    double Myz = c.grad_wrt_y.memory_coef_conv_dir2;
-    double Gz = c.grad_wrt_z.gradient_prefactor;
-    double Mzx = c.grad_wrt_z.memory_coef_conv_dir0;
-    double Mzz = c.grad_wrt_z.memory_coef_conv_dir1;
-    double Mzy = c.grad_wrt_z.memory_coef_conv_dir2;
-    double Lx0 = c.dux_dx.gradient_prefactor;
-    double Lx1 = c.dux_dx.memory_coef_local_dir;
-    double Ly0 = c.duy_dy.gradient_prefactor;
-    double Ly1 = c.duy_dy.memory_coef_local_dir;
-    double Lz0 = c.duz_dz.gradient_prefactor;
-    double Lz1 = c.duz_dz.memory_coef_local_dir;
-    double l2m = lambda + 2.0 * mu;
+    gf::Real Gx = c.grad_wrt_x.gradient_prefactor;
+    gf::Real Mxz = c.grad_wrt_x.memory_coef_conv_dir0;
+    gf::Real Mxy = c.grad_wrt_x.memory_coef_conv_dir1;
+    gf::Real Mxx = c.grad_wrt_x.memory_coef_conv_dir2;
+    gf::Real Gy = c.grad_wrt_y.gradient_prefactor;
+    gf::Real Myx = c.grad_wrt_y.memory_coef_conv_dir0;
+    gf::Real Myy = c.grad_wrt_y.memory_coef_conv_dir1;
+    gf::Real Myz = c.grad_wrt_y.memory_coef_conv_dir2;
+    gf::Real Gz = c.grad_wrt_z.gradient_prefactor;
+    gf::Real Mzx = c.grad_wrt_z.memory_coef_conv_dir0;
+    gf::Real Mzz = c.grad_wrt_z.memory_coef_conv_dir1;
+    gf::Real Mzy = c.grad_wrt_z.memory_coef_conv_dir2;
+    gf::Real Lx0 = c.dux_dx.gradient_prefactor;
+    gf::Real Lx1 = c.dux_dx.memory_coef_local_dir;
+    gf::Real Ly0 = c.duy_dy.gradient_prefactor;
+    gf::Real Ly1 = c.duy_dy.memory_coef_local_dir;
+    gf::Real Lz0 = c.duz_dz.gradient_prefactor;
+    gf::Real Lz1 = c.duz_dz.memory_coef_local_dir;
+    gf::Real l2m = lambda + 2.0f * mu;
 
     // LX/LY/LZ memory (alpha-convolved, separate from lijk beta memory)
-    auto lx_mem = [&](int grad) -> double {
-        int slot = lx_slot_for_grad(grad); return slot >= 0 ? rmemory_strain[lx_memory_offset(global_node, slot)] : 0.0;
+    auto lx_mem = [&](int grad) -> gf::Real {
+        int slot = lx_slot_for_grad(grad);
+        return slot >= 0 ? rmemory_strain[lx_memory_offset(global_node, slot)] : 0.0f;
     };
-    auto ly_mem = [&](int grad) -> double {
-        int slot = ly_slot_for_grad(grad); return slot >= 0 ? rmemory_strain[ly_memory_offset(global_node, slot)] : 0.0;
+    auto ly_mem = [&](int grad) -> gf::Real {
+        int slot = ly_slot_for_grad(grad);
+        return slot >= 0 ? rmemory_strain[ly_memory_offset(global_node, slot)] : 0.0f;
     };
-    auto lz_mem = [&](int grad) -> double {
-        int slot = lz_slot_for_grad(grad); return slot >= 0 ? rmemory_strain[lz_memory_offset(global_node, slot)] : 0.0;
+    auto lz_mem = [&](int grad) -> gf::Real {
+        int slot = lz_slot_for_grad(grad);
+        return slot >= 0 ? rmemory_strain[lz_memory_offset(global_node, slot)] : 0.0f;
     };
 
     auto [mx_00, my_00, mz_00] = mem(DUX, DX);

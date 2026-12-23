@@ -17,6 +17,10 @@ set(SHARED_SRCS
     src/attenuation.cpp)
 
 add_library(libgf_shared STATIC ${SHARED_SRCS})
+option(GF_DOUBLE_PRECISION "Use FP64 instead of FP32 in forward solvers" OFF)
+if(GF_DOUBLE_PRECISION)
+    target_compile_definitions(libgf_shared PUBLIC GF_DOUBLE_PRECISION)
+endif()
 
 target_include_directories(libgf_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
                                                ${HDF5_INCLUDE_DIRS})

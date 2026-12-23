@@ -59,7 +59,7 @@ void write_string_attr(hid_t loc_id, const std::string& name, const std::string&
         throw std::runtime_error("H5Awrite failed for string attr: " + name);
 }
 
-void write_dset(hid_t loc_id, const std::string& name, const std::vector<double>& data, int ndim,
+void write_dset(hid_t loc_id, const std::string& name, const std::vector<gf::Real>& data, int ndim,
                 const hsize_t* dims) {
     // Remove existing dataset if present (overwrite mode)
     if (H5Lexists(loc_id, name.c_str(), H5P_DEFAULT) > 0) {
@@ -74,7 +74,8 @@ void write_dset(hid_t loc_id, const std::string& name, const std::vector<double>
         H5Sclose(space);
         throw std::runtime_error("H5Dcreate2 failed for " + name);
     }
-    H5Dwrite(dset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, data.data());
+    H5Dwrite(dset, gf::single_precision ? H5T_NATIVE_FLOAT : H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL,
+             H5P_DEFAULT, data.data());
     H5Dclose(dset);
     H5Sclose(space);
 }
@@ -120,10 +121,10 @@ RestartWriter::~RestartWriter() {
     }
 }
 
-void RestartWriter::write(int step, double time_s, const std::vector<double>& displacement,
-                          const std::vector<double>& velocity,
-                          const std::vector<double>& acceleration,
-                          const std::vector<double>& pml_damping, const RankData* cpml_part) {
+void RestartWriter::write(int step, gf::Real time_s, const std::vector<gf::Real>& displacement,
+                          const std::vector<gf::Real>& velocity,
+                          const std::vector<gf::Real>& acceleration,
+                          const std::vector<gf::Real>& pml_damping, const RankData* cpml_part) {
     if (file_id_ < 0) {
         throw std::runtime_error("RestartWriter: file not open");
     }
@@ -226,14 +227,15 @@ RestartState read_restart(const std::string& output_dir, const std::string& sour
     }
 
     // Helper lambda to read a dataset
-    auto read_dset = [&](const std::string& name, std::vector<double>& out) {
+    auto read_dset = [&](const std::string& name, std::vector<gf::Real>& out) {
         hid_t dset = H5Dopen2(fid, name.c_str(), H5P_DEFAULT);
         if (dset < 0)
             return;
         hid_t space = H5Dget_space(dset);
         hssize_t nel = H5Sget_select_npoints(space);
         out.resize(static_cast<size_t>(nel));
-        H5Dread(dset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, out.data());
+        H5Dread(dset, gf::single_precision ? H5T_NATIVE_FLOAT : H5T_NATIVE_DOUBLE, H5S_ALL,
+                H5S_ALL, H5P_DEFAULT, out.data());
         H5Dclose(dset);
         H5Sclose(space);
     };

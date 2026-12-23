@@ -16,10 +16,10 @@ TEST_CASE("Restart round-trip preserves C-PML state", "[restart][cpml]") {
     std::filesystem::remove_all(output_dir);
     std::filesystem::create_directory(output_dir);
 
-    std::vector<double> displacement = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
-    std::vector<double> velocity = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
-    std::vector<double> acceleration = {-1.0, -2.0, -3.0, -4.0, -5.0, -6.0};
-    std::vector<double> damping = {0.01, 0.02};
+    std::vector<gf::Real> displacement = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+    std::vector<gf::Real> velocity = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
+    std::vector<gf::Real> acceleration = {-1.0, -2.0, -3.0, -4.0, -5.0, -6.0};
+    std::vector<gf::Real> damping = {0.01, 0.02};
 
     RankData part;
     part.has_cpml = true;

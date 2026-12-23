@@ -67,6 +67,8 @@ Six solver binaries, selected via `scripts/solver.sh` or directly:
 
 ### Build
 
+弹性波和黏弹性波正演默认使用单精度（FP32），适用于 CPU、MPI 和 CUDA。需要双精度（FP64）时给构建脚本加上 `--double`，直接使用 CMake 时设置 `-DGF_DOUBLE_PRECISION=ON`。再次执行构建脚本时省略该选项即可恢复单精度。快照精度由 `snapshot_precision` 单独控制。
+
 ```bash
 scripts/build.sh              # all targets (auto-detect CPU/CUDA)
 scripts/build.sh --backend cpu          # CPU only

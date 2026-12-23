@@ -13,11 +13,13 @@ namespace {
 
 enum class HaloReduce { kSum, kMax };
 
+template <typename Scalar>
 void exchange_halo_impl(const std::vector<RankData::ExchangePattern>& patterns,
-                        std::vector<double>& field, HaloReduce reduce_op) {
+                        std::vector<Scalar>& field, HaloReduce reduce_op) {
     if (patterns.empty())
         return;
 
+    const auto mpi_type = sizeof(Scalar) == sizeof(float) ? MPI_FLOAT : MPI_DOUBLE;
     // Count total send/recv sizes for buffer allocation
     size_t total_send = 0;
     size_t total_recv = 0;
@@ -30,8 +32,8 @@ void exchange_halo_impl(const std::vector<RankData::ExchangePattern>& patterns,
         return;
 
     // Allocate temporary buffers
-    std::vector<double> send_buf(total_send);
-    std::vector<double> recv_buf(total_recv);
+    std::vector<Scalar> send_buf(total_send);
+    std::vector<Scalar> recv_buf(total_recv);
 
     // MPI request arrays (init to MPI_REQUEST_NULL so skipped patterns are safe)
     size_t n_patterns = patterns.size();
@@ -56,12 +58,12 @@ void exchange_halo_impl(const std::vector<RankData::ExchangePattern>& patterns,
 
         // Post non-blocking send
         constexpr int EXCHANGE_TAG = 42;
-        MPI_Isend(send_buf.data() + send_offset, n_send, MPI_DOUBLE, pat.neighbor_rank,
-                  EXCHANGE_TAG, MPI_COMM_WORLD, &requests[2 * i]);
+        MPI_Isend(send_buf.data() + send_offset, n_send, mpi_type, pat.neighbor_rank, EXCHANGE_TAG,
+                  MPI_COMM_WORLD, &requests[2 * i]);
 
         // Post non-blocking receive
-        MPI_Irecv(recv_buf.data() + recv_offset, n_recv, MPI_DOUBLE, pat.neighbor_rank,
-                  EXCHANGE_TAG, MPI_COMM_WORLD, &requests[2 * i + 1]);
+        MPI_Irecv(recv_buf.data() + recv_offset, n_recv, mpi_type, pat.neighbor_rank, EXCHANGE_TAG,
+                  MPI_COMM_WORLD, &requests[2 * i + 1]);
 
         send_offset += n_send;
         recv_offset += n_recv;
@@ -81,8 +83,8 @@ void exchange_halo_impl(const std::vector<RankData::ExchangePattern>& patterns,
     for (const auto& pat : patterns) {
         int n_recv = static_cast<int>(pat.recv_dof_indices.size());
         for (int j = 0; j < n_recv; ++j) {
-            double& dst = field[pat.recv_dof_indices[j]];
-            const double src = recv_buf[recv_offset + j];
+            Scalar& dst = field[pat.recv_dof_indices[j]];
+            const Scalar src = recv_buf[recv_offset + j];
             if (reduce_op == HaloReduce::kSum) {
                 dst += src;
             } else if (src > dst) {
@@ -96,7 +98,7 @@ void exchange_halo_impl(const std::vector<RankData::ExchangePattern>& patterns,
 }  // namespace
 
 void exchange_halo(const std::vector<RankData::ExchangePattern>& patterns,
-                   std::vector<double>& field, int n_dof_per_node) {
+                   std::vector<gf::Real>& field, int n_dof_per_node) {
     (void)n_dof_per_node;  // reserved for validation if needed
     exchange_halo_impl(patterns, field, HaloReduce::kSum);
 }

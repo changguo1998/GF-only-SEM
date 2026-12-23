@@ -110,12 +110,12 @@ TEST_CASE("Single-element forward steps complete without crash", "[integration]"
     auto D = gll_derivative_matrix(N, nodes);
 
     // Allocate state vectors
-    std::vector<double> u(n_dof, 0.0);
-    std::vector<double> v(n_dof, 0.0);
-    std::vector<double> a(n_dof, 0.0);
-    std::vector<double> r(n_dof, 0.0);
-    std::vector<double> u_tilde(n_dof, 0.0);
-    std::vector<double> elem_r(n_dof, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.0);
+    std::vector<gf::Real> v(n_dof, 0.0);
+    std::vector<gf::Real> a(n_dof, 0.0);
+    std::vector<gf::Real> r(n_dof, 0.0);
+    std::vector<gf::Real> u_tilde(n_dof, 0.0);
+    std::vector<gf::Real> elem_r(n_dof, 0.0);
 
     // Time stepping parameters
     double dt = 1e-5;
@@ -189,14 +189,14 @@ TEST_CASE("Rigid-body initial condition produces zero residual", "[integration]"
     auto D = gll_derivative_matrix(N, nodes);
 
     // Uniform translation: u = (1, 2, 3)
-    std::vector<double> u(n_dof, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.0);
     for (int i = 0; i < n_node; ++i) {
         u[3 * i + 0] = 1.0;
         u[3 * i + 1] = 2.0;
         u[3 * i + 2] = 3.0;
     }
 
-    std::vector<double> r(n_dof, 0.0);
+    std::vector<gf::Real> r(n_dof, 0.0);
     compute_element_residual(1 /* n_elem */, rd.dxi_dx.data(), rd.jacobian.data(),
                              rd.lambda_.data(), rd.mu_.data(), D.data(), wts.data(), ngll,
                              u.data(), r.data());
@@ -219,13 +219,13 @@ TEST_CASE("PML damping in integration loop reduces velocity", "[integration]") {
     rd.pml_damping.assign(n_node, 0.9);
 
     // Set non-zero velocity
-    std::vector<double> u(n_dof, 0.0);
-    std::vector<double> v(n_dof, 1.0);
+    std::vector<gf::Real> u(n_dof, 0.0);
+    std::vector<gf::Real> v(n_dof, 1.0);
 
     apply_pml_damping(rd.pml_damping, u, v, n_dof);
 
     // After damping: v_new = v - 0.9*v = 0.1
     for (int i = 0; i < n_dof; ++i) {
-        REQUIRE_THAT(v[i], WithinAbs(0.1, 1e-12));
+        REQUIRE_THAT(v[i], WithinAbs(0.1, gf::single_precision ? 1e-7 : 1e-12));
     }
 }

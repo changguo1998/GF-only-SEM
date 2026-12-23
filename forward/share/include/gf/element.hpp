@@ -25,12 +25,12 @@ namespace gf {
 // -----------------------------------------------------------------------
 
 void compute_element_residual(
-    int n_elem, const double* dxi_dx, const double* jacobian, const double* lambda_,
-    const double* mu_, const double* D, const double* weights, int NGLL, const double* u,
-    double* r, const int32_t* pml_region = nullptr, const double* pml_coef_strain = nullptr,
-    const double* rmemory_strain = nullptr, double* rmemory_sls = nullptr,
-    double* strain_old = nullptr, const double* sls_decay = nullptr,
-    const double* sls_forcing_mu = nullptr, const double* sls_forcing_kappa = nullptr,
+    int n_elem, const gf::Real* dxi_dx, const gf::Real* jacobian, const gf::Real* lambda_,
+    const gf::Real* mu_, const gf::Real* D, const gf::Real* weights, int NGLL, const gf::Real* u,
+    gf::Real* r, const int32_t* pml_region = nullptr, const gf::Real* pml_coef_strain = nullptr,
+    const gf::Real* rmemory_strain = nullptr, gf::Real* rmemory_sls = nullptr,
+    gf::Real* strain_old = nullptr, const gf::Real* sls_decay = nullptr,
+    const gf::Real* sls_forcing_mu = nullptr, const gf::Real* sls_forcing_kappa = nullptr,
     bool has_attenuation = false);
 
 }  // namespace gf

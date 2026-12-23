@@ -20,7 +20,7 @@ TEST_CASE("Release RecordWriter writes compact strain only", "[record][release]"
     recording_map.rec_cell_local = {2, 0};
     constexpr int ngll = 2;
     constexpr int node_count = ngll * ngll * ngll;
-    std::vector<double> strain(recording_map.rec_cell_local.size() * node_count * 6, 1.25);
+    std::vector<gf::Real> strain(recording_map.rec_cell_local.size() * node_count * 6, 1.25);
 
     RecordWriter writer(output_directory, "release", 7, recording_map, ngll, 3, 2, false);
     writer.write_step(4, strain.data());

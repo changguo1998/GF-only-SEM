@@ -58,7 +58,7 @@ void write_string_attr(hid_t loc_id, const std::string& name, const std::string&
 
 /// Create a 1-step field dataset, write data, and close.
 static void write_field(hid_t file_id, const std::string& name, int ncomp, hsize_t n_vertices,
-                        bool use_float32, const double* data) {
+                        bool use_float32, const gf::Real* data) {
     if (data == nullptr)
         return;
 
@@ -89,21 +89,14 @@ static void write_field(hid_t file_id, const std::string& name, int ncomp, hsize
     H5Pclose(plist);
     H5Sclose(space);
 
-    hsize_t total = n_vertices * static_cast<hsize_t>(ncomp);
-    if (use_float32) {
-        std::vector<float> fbuf(total);
-        for (hsize_t i = 0; i < total; ++i)
-            fbuf[i] = static_cast<float>(data[i]);
-        H5Dwrite(dset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, fbuf.data());
-    } else {
-        H5Dwrite(dset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, data);
-    }
+    H5Dwrite(dset, gf::single_precision ? H5T_NATIVE_FLOAT : H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL,
+             H5P_DEFAULT, data);
 
     H5Dclose(dset);
 }
 
 static void write_field_4d(hid_t file_id, const std::string& name, int ncomp, hsize_t n_rec_cell,
-                           int n_node, bool use_float32, const double* data) {
+                           int n_node, bool use_float32, const gf::Real* data) {
     if (data == nullptr)
         return;
 
@@ -130,15 +123,8 @@ static void write_field_4d(hid_t file_id, const std::string& name, int ncomp, hs
     H5Pclose(plist);
     H5Sclose(space);
 
-    hsize_t total = n_rec_cell * static_cast<hsize_t>(n_node) * static_cast<hsize_t>(ncomp);
-    if (use_float32) {
-        std::vector<float> fbuf(total);
-        for (hsize_t i = 0; i < total; ++i)
-            fbuf[i] = static_cast<float>(data[i]);
-        H5Dwrite(dset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, fbuf.data());
-    } else {
-        H5Dwrite(dset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, data);
-    }
+    H5Dwrite(dset, gf::single_precision ? H5T_NATIVE_FLOAT : H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL,
+             H5P_DEFAULT, data);
 
     H5Dclose(dset);
 }
@@ -173,10 +159,10 @@ RecordWriter::~RecordWriter() {
 }
 
 #ifdef DEBUG
-void RecordWriter::write_step(int step, const double* strain, const double* displacement,
-                              const double* velocity, const double* acceleration) {
+void RecordWriter::write_step(int step, const gf::Real* strain, const gf::Real* displacement,
+                              const gf::Real* velocity, const gf::Real* acceleration) {
 #else
-void RecordWriter::write_step(int step, const double* strain) {
+void RecordWriter::write_step(int step, const gf::Real* strain) {
 #endif
     if (n_record_cell_ == 0)
         return;

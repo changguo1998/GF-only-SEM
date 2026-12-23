@@ -79,7 +79,9 @@ std::vector<T> read_dataset_impl(hid_t file_id, const std::string& name) {
 
     std::vector<T> data(total);
     hid_t nat_type;
-    if (std::is_same<T, double>::value) {
+    if (std::is_same<T, float>::value) {
+        nat_type = H5T_NATIVE_FLOAT;
+    } else if (std::is_same<T, double>::value) {
         nat_type = H5T_NATIVE_DOUBLE;
     } else if (std::is_same<T, int64_t>::value) {
         nat_type = H5T_NATIVE_INT64;
@@ -164,8 +166,8 @@ bool read_attr_string(hid_t loc_id, const std::string& name, std::string& out) {
 
 // --- Public API implementations ---
 
-std::vector<double> read_dataset_double(hid_t file_id, const std::string& name) {
-    return read_dataset_impl<double>(file_id, name);
+std::vector<gf::Real> read_dataset_double(hid_t file_id, const std::string& name) {
+    return read_dataset_impl<gf::Real>(file_id, name);
 }
 
 /// Read dataset int64 from HDF5.
@@ -229,29 +231,29 @@ RankData read_partition(const std::string& path, int rank) {
 
     // --- Read geometry and material fields ---
     // All stored under /field/cell/ with shape [n_local_cell, NGLL, NGLL, NGLL, ...]
-    data.coords = try_read_dataset<double>(fid, "/field/cell/coords");
-    data.jacobian = try_read_dataset<double>(fid, "/field/cell/jacobian");
-    data.dxi_dx = try_read_dataset<double>(fid, "/field/cell/dxi_dx");
-    data.mass = try_read_dataset<double>(fid, "/field/cell/mass");
-    data.vp = try_read_dataset<double>(fid, "/field/cell/vp");
-    data.vs = try_read_dataset<double>(fid, "/field/cell/vs");
-    data.density = try_read_dataset<double>(fid, "/field/cell/density");
-    data.lambda_ = try_read_dataset<double>(fid, "/field/cell/lambda");
-    data.mu_ = try_read_dataset<double>(fid, "/field/cell/mu");
-    data.pml_damping = try_read_dataset<double>(fid, "/field/cell/damping");
+    data.coords = try_read_dataset<gf::Real>(fid, "/field/cell/coords");
+    data.jacobian = try_read_dataset<gf::Real>(fid, "/field/cell/jacobian");
+    data.dxi_dx = try_read_dataset<gf::Real>(fid, "/field/cell/dxi_dx");
+    data.mass = try_read_dataset<gf::Real>(fid, "/field/cell/mass");
+    data.vp = try_read_dataset<gf::Real>(fid, "/field/cell/vp");
+    data.vs = try_read_dataset<gf::Real>(fid, "/field/cell/vs");
+    data.density = try_read_dataset<gf::Real>(fid, "/field/cell/density");
+    data.lambda_ = try_read_dataset<gf::Real>(fid, "/field/cell/lambda");
+    data.mu_ = try_read_dataset<gf::Real>(fid, "/field/cell/mu");
+    data.pml_damping = try_read_dataset<gf::Real>(fid, "/field/cell/damping");
 
     // --- Read C-PML data (optional, falls back to legacy damping if absent) ---
     data.pml_region = try_read_dataset<int32_t>(fid, "/field/cell/pml_region");
-    data.pml_coef_alpha = try_read_dataset<double>(fid, "/field/cell/pml_coef_alpha");
-    data.pml_coef_beta = try_read_dataset<double>(fid, "/field/cell/pml_coef_beta");
-    data.pml_coef_abar = try_read_dataset<double>(fid, "/field/cell/pml_coef_abar");
-    data.pml_coef_strain = try_read_dataset<double>(fid, "/field/cell/pml_coef_strain");
+    data.pml_coef_alpha = try_read_dataset<gf::Real>(fid, "/field/cell/pml_coef_alpha");
+    data.pml_coef_beta = try_read_dataset<gf::Real>(fid, "/field/cell/pml_coef_beta");
+    data.pml_coef_abar = try_read_dataset<gf::Real>(fid, "/field/cell/pml_coef_abar");
+    data.pml_coef_strain = try_read_dataset<gf::Real>(fid, "/field/cell/pml_coef_strain");
     data.has_cpml = !data.pml_coef_abar.empty();
 
     // --- Read SLS attenuation data (optional) ---
-    data.tau_sigma = try_read_dataset<double>(fid, "/field/cell/tau_sigma");
-    data.tau_epsilon_mu = try_read_dataset<double>(fid, "/field/cell/tau_epsilon_mu");
-    data.tau_epsilon_kappa = try_read_dataset<double>(fid, "/field/cell/tau_epsilon_kappa");
+    data.tau_sigma = try_read_dataset<gf::Real>(fid, "/field/cell/tau_sigma");
+    data.tau_epsilon_mu = try_read_dataset<gf::Real>(fid, "/field/cell/tau_epsilon_mu");
+    data.tau_epsilon_kappa = try_read_dataset<gf::Real>(fid, "/field/cell/tau_epsilon_kappa");
     const bool has_any_attenuation =
         !data.tau_sigma.empty() || !data.tau_epsilon_mu.empty() || !data.tau_epsilon_kappa.empty();
     data.has_attenuation =
@@ -744,14 +746,14 @@ ConfigData read_config(const std::string& path) {
     hid_t source_grp = H5Gopen2(fid, "/source", H5P_DEFAULT);
     if (source_grp >= 0) {
         H5FileGuard source_guard(source_grp);
-        cfg.stf_t = try_read_dataset<double>(fid, "/source/stf_t");
-        cfg.stf_values = try_read_dataset<double>(fid, "/source/stf_values");
+        cfg.stf_t = try_read_dataset<gf::Real>(fid, "/source/stf_t");
+        cfg.stf_values = try_read_dataset<gf::Real>(fid, "/source/stf_values");
         read_attr_double(source_grp, "x", cfg.source_x);
         read_attr_double(source_grp, "y", cfg.source_y);
         read_attr_double(source_grp, "z", cfg.source_z);
     } else {
-        cfg.stf_t = try_read_dataset<double>(fid, "stf_t");
-        cfg.stf_values = try_read_dataset<double>(fid, "stf_values");
+        cfg.stf_t = try_read_dataset<gf::Real>(fid, "stf_t");
+        cfg.stf_values = try_read_dataset<gf::Real>(fid, "stf_values");
         auto src_x = try_read_dataset<double>(fid, "source_x");
         auto src_y = try_read_dataset<double>(fid, "source_y");
         auto src_z = try_read_dataset<double>(fid, "source_z");
@@ -765,7 +767,7 @@ ConfigData read_config(const std::string& path) {
 
     // Source element location data (precomputed by source_locator.py)
     cfg.src_cell_ids = try_read_dataset<int64_t>(fid, "/source/cells/cell_ids");
-    cfg.src_weights = try_read_dataset<double>(fid, "/source/cells/weights");
+    cfg.src_weights = try_read_dataset<gf::Real>(fid, "/source/cells/weights");
     cfg.n_src_cell = static_cast<int>(cfg.src_cell_ids.size());
     return cfg;
 }

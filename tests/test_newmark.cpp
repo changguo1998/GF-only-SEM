@@ -19,11 +19,11 @@ TEST_CASE("Newmark predictor constant acceleration", "[newmark]") {
     params.gamma = 0.5;
 
     // Initial state: zero displacement, zero velocity, constant acceleration = 2.0
-    std::vector<double> u(n_dof, 0.0);
-    std::vector<double> v(n_dof, 0.0);
-    std::vector<double> a(n_dof, 2.0);
-    std::vector<double> u_tilde(n_dof, 0.0);
-    std::vector<double> v_tilde(n_dof, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.0);
+    std::vector<gf::Real> v(n_dof, 0.0);
+    std::vector<gf::Real> a(n_dof, 2.0);
+    std::vector<gf::Real> u_tilde(n_dof, 0.0);
+    std::vector<gf::Real> v_tilde(n_dof, 0.0);
 
     newmark_predictor(params, u, v, a, u_tilde, v_tilde);
 
@@ -34,8 +34,8 @@ TEST_CASE("Newmark predictor constant acceleration", "[newmark]") {
     double expected_u = 0.5 * dt * dt * 2.0;
     double expected_v = 0.5 * dt * 2.0;
     for (int i = 0; i < n_dof; ++i) {
-        REQUIRE_THAT(u_tilde[i], WithinAbs(expected_u, 1e-15));
-        REQUIRE_THAT(v_tilde[i], WithinAbs(expected_v, 1e-15));
+        REQUIRE_THAT(u_tilde[i], WithinRel(expected_u, gf::single_precision ? 3e-7 : 1e-15));
+        REQUIRE_THAT(v_tilde[i], WithinRel(expected_v, gf::single_precision ? 3e-7 : 1e-15));
     }
     // u and v unchanged
     for (int i = 0; i < n_dof; ++i) {
@@ -52,13 +52,13 @@ TEST_CASE("Newmark corrector with lumped mass", "[newmark]") {
     params.gamma = 0.5;
 
     // Mass at each node (lumped, 3 dof each)
-    std::vector<double> mass(n_dof, 10.0);
+    std::vector<gf::Real> mass(n_dof, 10.0);
     // Residual (force)
-    std::vector<double> residual(n_dof, 2.0);
+    std::vector<gf::Real> residual(n_dof, 2.0);
     // Predicted state
-    std::vector<double> u(n_dof, 0.5);
-    std::vector<double> v(n_dof, 0.1);
-    std::vector<double> a(n_dof, 0.0);
+    std::vector<gf::Real> u(n_dof, 0.5);
+    std::vector<gf::Real> v(n_dof, 0.1);
+    std::vector<gf::Real> a(n_dof, 0.0);
 
     newmark_corrector(params, mass, residual, u, v, a);
 
@@ -68,8 +68,8 @@ TEST_CASE("Newmark corrector with lumped mass", "[newmark]") {
     double expected_a = 2.0 / 10.0;
     double expected_v = 0.1 + 0.5 * params.dt * expected_a;
     for (int i = 0; i < n_dof; ++i) {
-        REQUIRE_THAT(a[i], WithinAbs(expected_a, 1e-15));
-        REQUIRE_THAT(v[i], WithinAbs(expected_v, 1e-15));
+        REQUIRE_THAT(a[i], WithinRel(expected_a, gf::single_precision ? 3e-7 : 1e-15));
+        REQUIRE_THAT(v[i], WithinRel(expected_v, gf::single_precision ? 3e-7 : 1e-15));
         // u unchanged when beta=0
         REQUIRE_THAT(u[i], WithinAbs(0.5, 1e-15));
     }
@@ -85,10 +85,10 @@ TEST_CASE("Newmark predictor-corrector energy conservation", "[newmark]") {
     params.beta = 0.0;
     params.gamma = 0.5;
 
-    std::vector<double> u = {1.0};  // initial displacement
-    std::vector<double> v = {0.0};  // initial velocity
-    std::vector<double> a = {0.0};
-    std::vector<double> mass = {1.0};  // unit mass
+    std::vector<gf::Real> u = {1.0};  // initial displacement
+    std::vector<gf::Real> v = {0.0};  // initial velocity
+    std::vector<gf::Real> a = {0.0};
+    std::vector<gf::Real> mass = {1.0};  // unit mass
 
     double k_spring = 10.0;  // spring stiffness
 
@@ -97,14 +97,14 @@ TEST_CASE("Newmark predictor-corrector energy conservation", "[newmark]") {
     double initial_energy = 0.5 * (mass[0] * v[0] * v[0] + k_spring * u[0] * u[0]);
 
     for (int step = 0; step < nsteps; ++step) {
-        std::vector<double> u_tilde(n_dof, 0.0);
-        std::vector<double> v_tilde(n_dof, 0.0);
+        std::vector<gf::Real> u_tilde(n_dof, 0.0);
+        std::vector<gf::Real> v_tilde(n_dof, 0.0);
 
         // Predict
         newmark_predictor(params, u, v, a, u_tilde, v_tilde);
 
         // Compute residual: r = -K*u_tilde (elastic force = -k*u)
-        std::vector<double> residual(n_dof, 0.0);
+        std::vector<gf::Real> residual(n_dof, 0.0);
         residual[0] = -k_spring * u_tilde[0];
 
         // Corrector expects u/v to hold predictor outputs.

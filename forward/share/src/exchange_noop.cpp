@@ -8,7 +8,7 @@
 namespace gf {
 
 void exchange_halo(const std::vector<RankData::ExchangePattern>& /*patterns*/,
-                   std::vector<double>& /*field*/, int /*n_dof_per_node*/) {
+                   std::vector<gf::Real>& /*field*/, int /*n_dof_per_node*/) {
     // No-op: single process has no neighbors to exchange with.
 }
 

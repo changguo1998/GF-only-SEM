@@ -33,14 +33,14 @@ __device__ static inline int idx(int i, int j, int k, int NGLL) {
 // -----------------------------------------------------------------------
 
 __global__ void element_residual_kernel(
-    const double* __restrict__ dxi_dx, const double* __restrict__ jacobian,
-    const double* __restrict__ lambda_, const double* __restrict__ mu_,
-    const double* __restrict__ D, const double* __restrict__ weights, int NGLL,
-    const double* __restrict__ u, double* r, const int32_t* __restrict__ pml_region,
-    const double* __restrict__ pml_coef_strain, const double* __restrict__ rmemory_strain,
-    double* __restrict__ rmemory_sls, double* __restrict__ strain_old,
-    const double* __restrict__ sls_decay, const double* __restrict__ sls_forcing_mu,
-    const double* __restrict__ sls_forcing_kappa, bool has_attenuation) {
+    const gf::Real* __restrict__ dxi_dx, const gf::Real* __restrict__ jacobian,
+    const gf::Real* __restrict__ lambda_, const gf::Real* __restrict__ mu_,
+    const gf::Real* __restrict__ D, const gf::Real* __restrict__ weights, int NGLL,
+    const gf::Real* __restrict__ u, gf::Real* r, const int32_t* __restrict__ pml_region,
+    const gf::Real* __restrict__ pml_coef_strain, const gf::Real* __restrict__ rmemory_strain,
+    gf::Real* __restrict__ rmemory_sls, gf::Real* __restrict__ strain_old,
+    const gf::Real* __restrict__ sls_decay, const gf::Real* __restrict__ sls_forcing_mu,
+    const gf::Real* __restrict__ sls_forcing_kappa, bool has_attenuation) {
     int e = blockIdx.x;
     int i = threadIdx.x;
     int j = threadIdx.y;
@@ -54,36 +54,36 @@ __global__ void element_residual_kernel(
     int global_node = elem_offset + n;
 
     // --- Material coefficients ---
-    double lambda = lambda_[global_node];
-    double mu = mu_[global_node];
-    if (mu <= 0.0)
+    gf::Real lambda = lambda_[global_node];
+    gf::Real mu = mu_[global_node];
+    if (mu <= 0.0f)
         return;
 
-    const double* dd = &dxi_dx[9 * global_node];
+    const gf::Real* dd = &dxi_dx[9 * global_node];
 
     // Point into this element's displacement sub-array
-    const double* elem_u = u + 3 * elem_offset;
+    const gf::Real* elem_u = u + 3 * elem_offset;
 
     // --- [1] Reference-space gradient ---
-    double dudxi[3], dudeta[3], dudzeta[3];
+    gf::Real dudxi[3], dudeta[3], dudzeta[3];
     compute_reference_gradient(i, j, k, NGLL, D, elem_u, dudxi, dudeta, dudzeta);
 
     // --- [2] Physical gradient ---
-    double du_dx[3][3];
+    gf::Real du_dx[3][3];
     transform_to_physical(dudxi, dudeta, dudzeta, dd, du_dx);
 
     // --- [3-5] Stress and scatter ---
-    double sigma[3][3];
+    gf::Real sigma[3][3];
     if (pml_region && pml_region[e] != 0) {
         compute_pml_non_symmetric_stress(global_node, du_dx, lambda, mu, pml_coef_strain,
                                          rmemory_strain, sigma);
     } else {
-        double eps[3][3];
+        gf::Real eps[3][3];
         compute_strain_tensor(du_dx, eps);
-        double eps_kk = eps[0][0] + eps[1][1] + eps[2][2];
+        gf::Real eps_kk = eps[0][0] + eps[1][1] + eps[2][2];
         for (int l = 0; l < 3; ++l) {
             for (int m = 0; m < 3; ++m) {
-                sigma[l][m] = 2.0 * mu * eps[l][m];
+                sigma[l][m] = 2.0f * mu * eps[l][m];
             }
             sigma[l][l] += lambda * eps_kk;
         }
@@ -108,14 +108,14 @@ namespace {
 CudaDeviceBuffers g_cuda_buffers;
 }  // anonymous namespace
 
-void compute_element_residual(int n_elem, const double* dxi_dx, const double* jacobian,
-                              const double* lambda_, const double* mu_, const double* D,
-                              const double* weights, int NGLL, const double* u, double* r,
-                              const int32_t* /*pml_region*/, const double* /*pml_coef_strain*/,
-                              const double* /*rmemory_strain*/, double* /*rmemory_sls*/,
-                              double* /*strain_old*/, const double* /*sls_decay*/,
-                              const double* /*sls_forcing_mu*/,
-                              const double* /*sls_forcing_kappa*/, bool /*has_attenuation*/) {
+void compute_element_residual(int n_elem, const gf::Real* dxi_dx, const gf::Real* jacobian,
+                              const gf::Real* lambda_, const gf::Real* mu_, const gf::Real* D,
+                              const gf::Real* weights, int NGLL, const gf::Real* u, gf::Real* r,
+                              const int32_t* /*pml_region*/, const gf::Real* /*pml_coef_strain*/,
+                              const gf::Real* /*rmemory_strain*/, gf::Real* /*rmemory_sls*/,
+                              gf::Real* /*strain_old*/, const gf::Real* /*sls_decay*/,
+                              const gf::Real* /*sls_forcing_mu*/,
+                              const gf::Real* /*sls_forcing_kappa*/, bool /*has_attenuation*/) {
     const int n_node = NGLL * NGLL * NGLL;
 
     // --- Allocate / reuse device buffers ---
@@ -132,7 +132,7 @@ void compute_element_residual(int n_elem, const double* dxi_dx, const double* ja
     copy_u_to_device(g_cuda_buffers, u);
 
     // --- Zero device residual ---
-    GF_CUDA_CHECK(cudaMemset(g_cuda_buffers.d_r, 0, n_elem * n_node * 3 * sizeof(double)));
+    GF_CUDA_CHECK(cudaMemset(g_cuda_buffers.d_r, 0, n_elem * n_node * 3 * sizeof(gf::Real)));
 
     // --- Launch kernel (one block per element) ---
     dim3 block(NGLL, NGLL, NGLL);
@@ -159,11 +159,11 @@ void cuda_launch_element_residual(const CudaDeviceState& state, int ngll, int n_
     dim3 block(ngll, ngll, ngll);
     dim3 grid(n_elem, 1, 1);
 
-    const double* d_input =
+    const gf::Real* d_input =
         state.use_global_dof ? state.d_local_cell_displacement : state.d_displacement_tilde;
-    double* d_output = state.use_global_dof ? state.d_local_cell_residual : state.d_residual;
+    gf::Real* d_output = state.use_global_dof ? state.d_local_cell_residual : state.d_residual;
 
-    GF_CUDA_CHECK(cudaMemset(d_output, 0, n_elem * n_node * 3 * sizeof(double)));
+    GF_CUDA_CHECK(cudaMemset(d_output, 0, n_elem * n_node * 3 * sizeof(gf::Real)));
     element_residual_kernel<<<grid, block>>>(
         state.d_dxi_dx, state.d_jacobian, state.d_lambda_, state.d_mu_, state.d_D, state.d_weights,
         ngll, d_input, d_output, state.d_pml_region, state.d_pml_coef_strain,

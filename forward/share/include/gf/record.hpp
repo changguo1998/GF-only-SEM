@@ -53,11 +53,11 @@ public:
     /// \param displacement   Displacement array [n_local_cell * n_node * 3] (or null)
     /// \param velocity       Velocity array [n_local_cell * n_node * 3] (or null)
     /// \param acceleration   Acceleration array [n_local_cell * n_node * 3] (or null)
-    void write_step(int step, const double* strain, const double* displacement = nullptr,
-                    const double* velocity = nullptr, const double* acceleration = nullptr);
+    void write_step(int step, const gf::Real* strain, const gf::Real* displacement = nullptr,
+                    const gf::Real* velocity = nullptr, const gf::Real* acceleration = nullptr);
 #else
     /// \param strain         Strain array [n_record_cell * n_node * 6], Voigt order
-    void write_step(int step, const double* strain);
+    void write_step(int step, const gf::Real* strain);
 #endif
 
     /// No-op (each write_step creates and closes its own file).

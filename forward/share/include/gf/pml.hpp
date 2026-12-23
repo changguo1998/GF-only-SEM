@@ -65,15 +65,15 @@ constexpr int OFFSET_DUZ_DZ = OFFSET_DUY_DY + DIAG_COEFS_PER_GROUP;
 
 // --- Structs ---
 struct OffDiagonalCorrection {
-    double gradient_prefactor;
-    double memory_coef_conv_dir0;
-    double memory_coef_conv_dir1;
-    double memory_coef_conv_dir2;
+    gf::Real gradient_prefactor;
+    gf::Real memory_coef_conv_dir0;
+    gf::Real memory_coef_conv_dir1;
+    gf::Real memory_coef_conv_dir2;
 };
 
 struct DiagonalCorrection {
-    double gradient_prefactor;
-    double memory_coef_local_dir;
+    gf::Real gradient_prefactor;
+    gf::Real memory_coef_local_dir;
 };
 
 struct StrainCoefficients {
@@ -182,9 +182,9 @@ inline GF_HOST_DEVICE int lz_conv_dir() {
     return CONV_Z;
 }
 
-inline GF_HOST_DEVICE StrainCoefficients load_strain_coefficients(const double* flat,
+inline GF_HOST_DEVICE StrainCoefficients load_strain_coefficients(const gf::Real* flat,
                                                                   size_t node) {
-    const double* base = flat + node * COEFS_PER_NODE;
+    const gf::Real* base = flat + node * COEFS_PER_NODE;
     StrainCoefficients c;
     c.grad_wrt_x = {base[OFFSET_GRAD_WRT_X + 0], base[OFFSET_GRAD_WRT_X + 1],
                     base[OFFSET_GRAD_WRT_X + 2], base[OFFSET_GRAD_WRT_X + 3]};
@@ -213,8 +213,8 @@ namespace gf {
 /// @param[in] u                displacement field [n_dof]
 /// @param[in,out] v            velocity field [n_dof], modified in place
 /// @param[in] n_dof            total DOF count (= n_elem * NGLL^3 * 3)
-void apply_pml_damping(const std::vector<double>& damping_profile, const std::vector<double>& u,
-                       std::vector<double>& v, int n_dof);
+void apply_pml_damping(const std::vector<gf::Real>& damping_profile,
+                       const std::vector<gf::Real>& u, std::vector<gf::Real>& v, int n_dof);
 
 // ---------------------------------------------------------------------------
 // C-PML functions (recursive convolution, Wang et al. 2006)
@@ -243,9 +243,9 @@ void cpml_initialize(RankData& part, int n_node);
 /// @param[in] acceleration Global acceleration array [n_rank_dof] (old)
 /// @param[in] dt           Solver timestep
 /// @param[in] n_node       NGLL^3
-void cpml_save_displ_old(RankData& part, const std::vector<double>& displacement,
-                         const std::vector<double>& velocity,
-                         const std::vector<double>& acceleration, double dt, int n_node);
+void cpml_save_displ_old(RankData& part, const std::vector<gf::Real>& displacement,
+                         const std::vector<gf::Real>& velocity,
+                         const std::vector<gf::Real>& acceleration, gf::Real dt, int n_node);
 
 /// Save PML displacement field AFTER Newmark predictor (uses predicted fields).
 ///
@@ -264,9 +264,9 @@ void cpml_save_displ_old(RankData& part, const std::vector<double>& displacement
 /// @param[in] acceleration          Global acceleration array [n_rank_dof] (old)
 /// @param[in] dt                    Solver timestep
 /// @param[in] n_node                NGLL^3
-void cpml_save_displ_new(RankData& part, const std::vector<double>& displacement_tilde,
-                         const std::vector<double>& velocity,
-                         const std::vector<double>& acceleration, double dt, int n_node);
+void cpml_save_displ_new(RankData& part, const std::vector<gf::Real>& displacement_tilde,
+                         const std::vector<gf::Real>& velocity,
+                         const std::vector<gf::Real>& acceleration, gf::Real dt, int n_node);
 
 /// Update C-PML displacement memory variables.
 ///
@@ -291,7 +291,8 @@ void cpml_update_displ_memory(RankData& part, int n_node);
 /// @param[in]     D        GLL derivative matrix [NGLL * NGLL]
 /// @param[in]     weights  GLL quadrature weights [NGLL]
 /// @param[in]     NGLL     Number of GLL points per axis
-void cpml_update_strain_memory(RankData& part, const double* D, const double* weights, int NGLL);
+void cpml_update_strain_memory(RankData& part, const gf::Real* D, const gf::Real* weights,
+                               int NGLL);
 
 /// Compute C-PML acceleration contribution and add to element-local residual.
 ///
@@ -312,11 +313,11 @@ void cpml_update_strain_memory(RankData& part, const double* D, const double* we
 /// @param[in,out] residual       Element-local residual [n_local_cell * n_node * 3]
 /// @param[in] n_local_cell       Number of local elements
 /// @param[in] n_node             NGLL^3
-void cpml_accel_contribution(const RankData& part, const std::vector<double>& displacement_tilde,
-                             const std::vector<double>& velocity,
-                             const std::vector<double>& acceleration, double dt,
+void cpml_accel_contribution(const RankData& part, const std::vector<gf::Real>& displacement_tilde,
+                             const std::vector<gf::Real>& velocity,
+                             const std::vector<gf::Real>& acceleration, gf::Real dt,
                              const std::vector<int32_t>& local_cell2rank_node,
-                             const std::vector<double>& gll_weights, std::vector<double>& residual,
-                             int n_local_cell, int n_node);
+                             const std::vector<gf::Real>& gll_weights,
+                             std::vector<gf::Real>& residual, int n_local_cell, int n_node);
 
 }  // namespace gf

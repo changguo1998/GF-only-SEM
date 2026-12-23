@@ -26,8 +26,8 @@ TEST_CASE("Source location at GLL node", "[source]") {
     int n_node = ngll * ngll * ngll;
 
     // Place a GLL node at (0.5, 0.5, 0.5) in the unit cube
-    std::vector<double> coords(n_local_cell * n_node * 3, 0.0);
-    std::vector<double> dxi_dx(n_local_cell * n_node * 9, 0.0);
+    std::vector<gf::Real> coords(n_local_cell * n_node * 3, 0.0);
+    std::vector<gf::Real> dxi_dx(n_local_cell * n_node * 9, 0.0);
 
     // Material at GLL nodes (needed, even if unused)
     // Source at element centroid (0.5, 0.5, 0.5) - this should correspond to the
@@ -47,7 +47,7 @@ TEST_CASE("Source apply preserves force magnitude", "[source]") {
     int n_dof = n_local_cell * n_node * 3;
 
     auto rd = make_simple_rank(n_local_cell, ngll);
-    std::vector<double> rhs(n_dof, 0.0);
+    std::vector<gf::Real> rhs(n_dof, 0.0);
 
     PointForceSource src;
     src.element_id = 1;
@@ -78,7 +78,7 @@ TEST_CASE("Source conservation across multiple elements", "[source]") {
     int n_dof = n_local_cell * n_node * 3;
 
     auto rd = make_simple_rank(n_local_cell, ngll);
-    std::vector<double> rhs(n_dof, 0.0);
+    std::vector<gf::Real> rhs(n_dof, 0.0);
 
     // Simulate a source that distributes across 2 elements
     PointForceSource src1, src2;
@@ -95,5 +95,5 @@ TEST_CASE("Source conservation across multiple elements", "[source]") {
         sum_rhs += rhs[i];
     }
     // Sum of weights = 0.6, total force contributed = 0.6
-    REQUIRE_THAT(sum_rhs, WithinAbs(0.6, 1e-12));
+    REQUIRE_THAT(sum_rhs, WithinAbs(0.6, gf::single_precision ? 1e-7 : 1e-12));
 }

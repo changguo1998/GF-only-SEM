@@ -27,14 +27,14 @@ TEST_CASE("assemble_residual copies element blocks to global", "[assembly]") {
     auto rd = make_rank(n_local_cell, ngll);
 
     // Build element residuals with distinct values per element
-    std::vector<double> elem_r(n_local_cell * n_dof_per_elem, 0.0);
+    std::vector<gf::Real> elem_r(n_local_cell * n_dof_per_elem, 0.0);
     for (int e = 0; e < n_local_cell; ++e) {
         for (int d = 0; d < n_dof_per_elem; ++d) {
             elem_r[e * n_dof_per_elem + d] = (e + 1) * 10.0 + d * 0.01;
         }
     }
 
-    std::vector<double> global_r(n_local_cell * n_dof_per_elem, -1.0);
+    std::vector<gf::Real> global_r(n_local_cell * n_dof_per_elem, -1.0);
     assemble_residual(elem_r, rd, global_r);
 
     // Global residual should match element residual exactly (same layout)
@@ -51,8 +51,8 @@ TEST_CASE("assemble_residual does not touch elements beyond n_local_cell", "[ass
     int n_dof_per_elem = n_node * 3;
     auto rd = make_rank(n_local_cell, ngll);
 
-    std::vector<double> elem_r(n_local_cell * n_dof_per_elem, 1.0);
-    std::vector<double> global_r((n_local_cell + n_extra) * n_dof_per_elem, -5.0);
+    std::vector<gf::Real> elem_r(n_local_cell * n_dof_per_elem, 1.0);
+    std::vector<gf::Real> global_r((n_local_cell + n_extra) * n_dof_per_elem, -5.0);
 
     assemble_residual(elem_r, rd, global_r);
 
@@ -74,7 +74,7 @@ TEST_CASE("add_source_to_rhs adds force at correct DOF", "[assembly]") {
     int n_dof = n_local_cell * n_node * 3;
     auto rd = make_rank(n_local_cell, ngll);
 
-    std::vector<double> rhs(n_dof, 0.0);
+    std::vector<gf::Real> rhs(n_dof, 0.0);
 
     // Add force at element 0, GLL (1,2,3), force = (100, 200, 300)
     add_source_to_rhs(0, 1, 2, 3, 100.0, 200.0, 300.0, rd, rhs);
@@ -104,7 +104,7 @@ TEST_CASE("add_source_to_rhs accumulates across calls", "[assembly]") {
     int n_dof = n_local_cell * n_node * 3;
     auto rd = make_rank(n_local_cell, ngll);
 
-    std::vector<double> rhs(n_dof, 0.0);
+    std::vector<gf::Real> rhs(n_dof, 0.0);
 
     // Add force twice at the same location
     add_source_to_rhs(0, 0, 0, 0, 10.0, 0.0, 0.0, rd, rhs);
@@ -121,7 +121,7 @@ TEST_CASE("add_source_to_rhs at different elements", "[assembly]") {
     int n_dof = n_local_cell * n_node * 3;
     auto rd = make_rank(n_local_cell, ngll);
 
-    std::vector<double> rhs(n_dof, 0.0);
+    std::vector<gf::Real> rhs(n_dof, 0.0);
 
     // Add to element 0, node 0: fx = 50
     add_source_to_rhs(0, 0, 0, 0, 50.0, 0.0, 0.0, rd, rhs);
@@ -154,14 +154,14 @@ TEST_CASE("scatter_to_rank accumulates shared-node contributions", "[scatter]") 
 
     // elem0: n0=[10,20,30], n1=[40,50,60]
     // elem1: n0=[100,200,300], n1=[400,500,600]
-    std::vector<double> local_cell_residual = {
+    std::vector<gf::Real> local_cell_residual = {
         10.0,  20.0,  30.0,   // elem0 node0
         40.0,  50.0,  60.0,   // elem0 node1
         100.0, 200.0, 300.0,  // elem1 node0
         400.0, 500.0, 600.0   // elem1 node1
     };
 
-    std::vector<double> rank_node_residual(n_rank_node * 3, -1.0);
+    std::vector<gf::Real> rank_node_residual(n_rank_node * 3, -1.0);
     scatter_to_rank(local_cell_residual, local_cell2rank_node, n_local_cell, n_node,
                     rank_node_residual);
 
@@ -187,8 +187,8 @@ TEST_CASE("gather_from_rank copies global values to element-local", "[gather]") 
                                                  1, 2};  // elem 1: node0→glob1, node1→glob2
 
     // Global displacement: glob0=[1,2,3], glob1=[4,5,6], glob2=[7,8,9]
-    std::vector<double> global_disp = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0};
-    std::vector<double> elem_disp(n_local_cell * n_node * 3, -1.0);
+    std::vector<gf::Real> global_disp = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0};
+    std::vector<gf::Real> elem_disp(n_local_cell * n_node * 3, -1.0);
 
     gather_from_rank(global_disp, local_cell2rank_node, n_local_cell, n_node, elem_disp);
 
@@ -219,8 +219,8 @@ TEST_CASE("scatter-gather round-trip with shared nodes", "[scatter][gather]") {
     int n_rank_node = 2;
 
     // Global: glob0=[10,20,30], glob1=[40,50,60]
-    std::vector<double> global_disp = {10.0, 20.0, 30.0, 40.0, 50.0, 60.0};
-    std::vector<double> elem_disp(n_local_cell * n_node * 3, 0.0);
+    std::vector<gf::Real> global_disp = {10.0, 20.0, 30.0, 40.0, 50.0, 60.0};
+    std::vector<gf::Real> elem_disp(n_local_cell * n_node * 3, 0.0);
 
     // Gather
     gather_from_rank(global_disp, local_cell2rank_node, n_local_cell, n_node, elem_disp);
@@ -237,7 +237,7 @@ TEST_CASE("scatter-gather round-trip with shared nodes", "[scatter][gather]") {
     }
 
     // Scatter back: glob0 = elem0 + elem2, glob1 = elem1
-    std::vector<double> rank_node_residual(n_rank_node * 3, 0.0);
+    std::vector<gf::Real> rank_node_residual(n_rank_node * 3, 0.0);
     scatter_to_rank(elem_disp, local_cell2rank_node, n_local_cell, n_node, rank_node_residual);
 
     // glob0: [100+300=400, 101+301=402, 102+302=404]

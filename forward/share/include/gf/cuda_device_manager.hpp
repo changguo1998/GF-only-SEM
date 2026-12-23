@@ -1,4 +1,5 @@
 #pragma once
+#include "gf/precision.hpp"
 
 /// @file
 /// Persistent device memory manager for CUDA element residual kernel.
@@ -27,16 +28,16 @@ namespace gf {
 /// the dynamic fields. Read-only geometry stays on device permanently.
 struct CudaDeviceBuffers {
     // --- Read-only geometry (allocated once, never freed mid-loop) ---
-    double* d_dxi_dx = nullptr;    // [n_elem * NGLL^3 * 9]
-    double* d_jacobian = nullptr;  // [n_elem * NGLL^3]
-    double* d_lambda = nullptr;    // [n_elem * NGLL^3]  precomputed λ
-    double* d_mu = nullptr;        // [n_elem * NGLL^3]  precomputed μ
-    double* d_D = nullptr;         // [NGLL * NGLL]
-    double* d_weights = nullptr;   // [NGLL]
+    gf::Real* d_dxi_dx = nullptr;    // [n_elem * NGLL^3 * 9]
+    gf::Real* d_jacobian = nullptr;  // [n_elem * NGLL^3]
+    gf::Real* d_lambda = nullptr;    // [n_elem * NGLL^3]  precomputed λ
+    gf::Real* d_mu = nullptr;        // [n_elem * NGLL^3]  precomputed μ
+    gf::Real* d_D = nullptr;         // [NGLL * NGLL]
+    gf::Real* d_weights = nullptr;   // [NGLL]
 
     // --- Per-timestep fields (pinned / transfer each step) ---
-    double* d_u = nullptr;  // [n_elem * NGLL^3 * 3]  displacement (predicted)
-    double* d_r = nullptr;  // [n_elem * NGLL^3 * 3]  residual (output)
+    gf::Real* d_u = nullptr;  // [n_elem * NGLL^3 * 3]  displacement (predicted)
+    gf::Real* d_r = nullptr;  // [n_elem * NGLL^3 * 3]  residual (output)
 
     // Sizes (in elements, not bytes)
     int n_elem = 0;
@@ -47,10 +48,10 @@ struct CudaDeviceBuffers {
 
 /// Allocate device buffers for @p n_elem elements with @p ngll GLL points per axis.
 /// Copies read-only mesh data to device. Returns initialized CudaDeviceBuffers.
-inline CudaDeviceBuffers allocate_device_buffers(int n_elem, int ngll, const double* h_dxi_dx,
-                                                 const double* h_jacobian, const double* h_lambda,
-                                                 const double* h_mu, const double* h_D,
-                                                 const double* h_weights) {
+inline CudaDeviceBuffers allocate_device_buffers(int n_elem, int ngll, const gf::Real* h_dxi_dx,
+                                                 const gf::Real* h_jacobian,
+                                                 const gf::Real* h_lambda, const gf::Real* h_mu,
+                                                 const gf::Real* h_D, const gf::Real* h_weights) {
 #ifdef GF_WITH_CUDA
     CudaDeviceBuffers buf;
     buf.n_elem = n_elem;
@@ -59,29 +60,30 @@ inline CudaDeviceBuffers allocate_device_buffers(int n_elem, int ngll, const dou
     int n_node_total = n_elem * buf.n_node_per_elem;
 
     // --- Allocate read-only geometry ---
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_dxi_dx, n_node_total * 9 * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_jacobian, n_node_total * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_lambda, n_node_total * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_mu, n_node_total * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_D, ngll * ngll * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_weights, ngll * sizeof(double)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_dxi_dx, n_node_total * 9 * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_jacobian, n_node_total * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_lambda, n_node_total * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_mu, n_node_total * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_D, ngll * ngll * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_weights, ngll * sizeof(gf::Real)));
 
     // --- Allocate per-timestep fields ---
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_u, n_node_total * 3 * sizeof(double)));
-    GF_CUDA_CHECK(cudaMalloc(&buf.d_r, n_node_total * 3 * sizeof(double)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_u, n_node_total * 3 * sizeof(gf::Real)));
+    GF_CUDA_CHECK(cudaMalloc(&buf.d_r, n_node_total * 3 * sizeof(gf::Real)));
 
     // --- Copy read-only data to device ---
-    GF_CUDA_CHECK(cudaMemcpy(buf.d_dxi_dx, h_dxi_dx, n_node_total * 9 * sizeof(double),
+    GF_CUDA_CHECK(cudaMemcpy(buf.d_dxi_dx, h_dxi_dx, n_node_total * 9 * sizeof(gf::Real),
                              cudaMemcpyHostToDevice));
-    GF_CUDA_CHECK(cudaMemcpy(buf.d_jacobian, h_jacobian, n_node_total * sizeof(double),
+    GF_CUDA_CHECK(cudaMemcpy(buf.d_jacobian, h_jacobian, n_node_total * sizeof(gf::Real),
+                             cudaMemcpyHostToDevice));
+    GF_CUDA_CHECK(cudaMemcpy(buf.d_lambda, h_lambda, n_node_total * sizeof(gf::Real),
                              cudaMemcpyHostToDevice));
     GF_CUDA_CHECK(
-        cudaMemcpy(buf.d_lambda, h_lambda, n_node_total * sizeof(double), cudaMemcpyHostToDevice));
+        cudaMemcpy(buf.d_mu, h_mu, n_node_total * sizeof(gf::Real), cudaMemcpyHostToDevice));
     GF_CUDA_CHECK(
-        cudaMemcpy(buf.d_mu, h_mu, n_node_total * sizeof(double), cudaMemcpyHostToDevice));
-    GF_CUDA_CHECK(cudaMemcpy(buf.d_D, h_D, ngll * ngll * sizeof(double), cudaMemcpyHostToDevice));
+        cudaMemcpy(buf.d_D, h_D, ngll * ngll * sizeof(gf::Real), cudaMemcpyHostToDevice));
     GF_CUDA_CHECK(
-        cudaMemcpy(buf.d_weights, h_weights, ngll * sizeof(double), cudaMemcpyHostToDevice));
+        cudaMemcpy(buf.d_weights, h_weights, ngll * sizeof(gf::Real), cudaMemcpyHostToDevice));
 
     buf.allocated = true;
     return buf;
@@ -121,11 +123,11 @@ inline void free_device_buffers(CudaDeviceBuffers& buf) {
 }
 
 /// Copy predicted displacement u from host to device.
-inline void copy_u_to_device(const CudaDeviceBuffers& buf, const double* h_u) {
+inline void copy_u_to_device(const CudaDeviceBuffers& buf, const gf::Real* h_u) {
 #ifdef GF_WITH_CUDA
     int n_node_total = buf.n_elem * buf.n_node_per_elem;
     GF_CUDA_CHECK(
-        cudaMemcpy(buf.d_u, h_u, n_node_total * 3 * sizeof(double), cudaMemcpyHostToDevice));
+        cudaMemcpy(buf.d_u, h_u, n_node_total * 3 * sizeof(gf::Real), cudaMemcpyHostToDevice));
 #else
     (void)buf;
     (void)h_u;
@@ -133,11 +135,11 @@ inline void copy_u_to_device(const CudaDeviceBuffers& buf, const double* h_u) {
 }
 
 /// Copy computed residual r from device to host.
-inline void copy_r_to_host(const CudaDeviceBuffers& buf, double* h_r) {
+inline void copy_r_to_host(const CudaDeviceBuffers& buf, gf::Real* h_r) {
 #ifdef GF_WITH_CUDA
     int n_node_total = buf.n_elem * buf.n_node_per_elem;
     GF_CUDA_CHECK(
-        cudaMemcpy(h_r, buf.d_r, n_node_total * 3 * sizeof(double), cudaMemcpyDeviceToHost));
+        cudaMemcpy(h_r, buf.d_r, n_node_total * 3 * sizeof(gf::Real), cudaMemcpyDeviceToHost));
 #else
     (void)buf;
     (void)h_r;

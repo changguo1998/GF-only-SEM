@@ -5,19 +5,21 @@
 #include <string>
 #include <vector>
 
+#include "gf/precision.hpp"
+
 namespace gf {
 
 // --- 3D vector and matrix types ---
-using Vec3 = Eigen::Vector3d;
-using Mat33 = Eigen::Matrix3d;
-using Mat93 = Eigen::Matrix<double, 9, 3>;  // d(xi)/dx (9 partials as 9x3)
+using Vec3 = Eigen::Matrix<gf::Real, 3, 1>;
+using Mat33 = Eigen::Matrix<gf::Real, 3, 3>;
+using Mat93 = Eigen::Matrix<gf::Real, 9, 3>;  // d(xi)/dx (9 partials as 9x3)
 
 // --- Quadrature ---
 struct GLLQuad {
     int N;
-    std::vector<double> points;       // N+1 GLL nodes in [-1,1]
-    std::vector<double> weights;      // N+1 quadrature weights
-    std::vector<double> derivatives;  // (N+1)x(N+1) flattened derivative matrix
+    std::vector<gf::Real> points;       // N+1 GLL nodes in [-1,1]
+    std::vector<gf::Real> weights;      // N+1 quadrature weights
+    std::vector<gf::Real> derivatives;  // (N+1)x(N+1) flattened derivative matrix
 };
 
 // --- Per-rank data (subset of partition_{r}.h5) ---
@@ -35,49 +37,49 @@ struct RankData {
     std::vector<int32_t> ghost_owners;  // which rank owns each ghost
 
     // Precomputed fields at GLL nodes (element-first, flattened: [n_elem * NGLL^3, ...])
-    std::vector<double> coords;           // (x,y,z) per GLL node
-    std::vector<double> jacobian;         // det(J) per GLL node
-    std::vector<double> dxi_dx;           // d(xi_i)/dx_j per GLL node, 9 values
-    std::vector<double> mass;             // lumped mass diagonal per GLL node
-    std::vector<double> vp, vs, density;  // material at GLL nodes
-    std::vector<double> lambda_, mu_;     // precomputed elastic coefficients at GLL nodes
-    std::vector<double> pml_damping;      // PML damping, 0=interior (legacy linear-ramp)
+    std::vector<gf::Real> coords;           // (x,y,z) per GLL node
+    std::vector<gf::Real> jacobian;         // det(J) per GLL node
+    std::vector<gf::Real> dxi_dx;           // d(xi_i)/dx_j per GLL node, 9 values
+    std::vector<gf::Real> mass;             // lumped mass diagonal per GLL node
+    std::vector<gf::Real> vp, vs, density;  // material at GLL nodes
+    std::vector<gf::Real> lambda_, mu_;     // precomputed elastic coefficients at GLL nodes
+    std::vector<gf::Real> pml_damping;      // PML damping, 0=interior (legacy linear-ramp)
 
     // C-PML data (recursive convolution PML, Wang et al. 2006)
     // Per-element region code: 0=interior, 1-7=PML region (see cpml.md §2.2)
     std::vector<int32_t> pml_region;  // [n_local_cell]
     // Precomputed convolution coefficients (flattened: [n_local_cell * n_node * N])
-    std::vector<double> pml_coef_alpha;   // [n_local_cell * n_node * 9]  α conv coefs
-    std::vector<double> pml_coef_beta;    // [n_local_cell * n_node * 9]  β conv coefs
-    std::vector<double> pml_coef_abar;    // [n_local_cell * n_node * 5]  Ā₁…Ā₅
-    std::vector<double> pml_coef_strain;  // [n_local_cell * n_node * 18] A₆…A₂₃
+    std::vector<gf::Real> pml_coef_alpha;   // [n_local_cell * n_node * 9]  α conv coefs
+    std::vector<gf::Real> pml_coef_beta;    // [n_local_cell * n_node * 9]  β conv coefs
+    std::vector<gf::Real> pml_coef_abar;    // [n_local_cell * n_node * 5]  Ā₁…Ā₅
+    std::vector<gf::Real> pml_coef_strain;  // [n_local_cell * n_node * 18] A₆…A₂₃
     // Runtime memory state (allocated at startup, saved/restored in restart)
-    std::vector<double> pml_displ_old;   // [n_local_cell * n_node * 3]  prev step
-    std::vector<double> pml_displ_new;   // [n_local_cell * n_node * 3]  curr step
-    std::vector<double> rmemory_displ;   // [n_local_cell * n_node * 9]  3comp×3dir
-    std::vector<double> rmemory_strain;  // [n_local_cell * n_node * 39] 27 lijk + 12 lx/ly/lz
-    bool has_cpml = false;               // true if C-PML data loaded
+    std::vector<gf::Real> pml_displ_old;   // [n_local_cell * n_node * 3]  prev step
+    std::vector<gf::Real> pml_displ_new;   // [n_local_cell * n_node * 3]  curr step
+    std::vector<gf::Real> rmemory_displ;   // [n_local_cell * n_node * 9]  3comp×3dir
+    std::vector<gf::Real> rmemory_strain;  // [n_local_cell * n_node * 39] 27 lijk + 12 lx/ly/lz
+    bool has_cpml = false;                 // true if C-PML data loaded
 
     // --- SLS viscoelastic attenuation ---
     bool has_attenuation = false;  // true if SLS data loaded
 
     // Per-node relaxation times (read from model.h5, shape [n_rank_node × N_SLS])
-    std::vector<double> tau_sigma;          // τ_σ — stress relaxation times
-    std::vector<double> tau_epsilon_mu;     // τ_ε — shear relaxation times
-    std::vector<double> tau_epsilon_kappa;  // τ_ε — bulk relaxation times
+    std::vector<gf::Real> tau_sigma;          // τ_σ — stress relaxation times
+    std::vector<gf::Real> tau_epsilon_mu;     // τ_ε — shear relaxation times
+    std::vector<gf::Real> tau_epsilon_kappa;  // τ_ε — bulk relaxation times
 
     // Per-node precomputed coefficients
-    std::vector<double> sls_decay;          // [node, mechanism]
-    std::vector<double> sls_forcing_mu;     // [node, mechanism, previous/current]
-    std::vector<double> sls_forcing_kappa;  // [node, mechanism, previous/current]
+    std::vector<gf::Real> sls_decay;          // [node, mechanism]
+    std::vector<gf::Real> sls_forcing_mu;     // [node, mechanism, previous/current]
+    std::vector<gf::Real> sls_forcing_kappa;  // [node, mechanism, previous/current]
 
     // Per-node SLS memory stress tensors [n_rank_node × MEMORY_PER_NODE]
     // Layout: for each node, for each SLS mechanism (0..N_SLS-1):
     //   R_dev_xx, R_dev_yy, R_bulk_trace, R_xy, R_xz, R_yz
-    std::vector<double> rmemory_sls;
+    std::vector<gf::Real> rmemory_sls;
 
     // Previous-step strain [node, dev_xx, dev_yy, trace, xy, xz, yz]
-    std::vector<double> strain_old;
+    std::vector<gf::Real> strain_old;
 
     // Rank-level node numbering (CG-SEM assembly)
     std::vector<int32_t> local_cell2rank_node;    // [n_local_cell * n_node] — compact rank-level
@@ -107,8 +109,8 @@ struct RankData {
     struct RecordingMap {
         bool has_recording = false;  // true if /recording/ group exists
         // GLL node data (global, deduplicated across cells)
-        std::vector<int64_t> gll_node_ids;    // [n_unique_gll] global GLL node IDs
-        std::vector<double> gll_node_coords;  // [n_unique_gll * 3] physical coordinates
+        std::vector<int64_t> gll_node_ids;      // [n_unique_gll] global GLL node IDs
+        std::vector<gf::Real> gll_node_coords;  // [n_unique_gll * 3] physical coordinates
         // Cell data (element-local strain extraction + GLL interpolation)
         std::vector<int32_t> rec_cell_local;       // [n_rec_cell] local cell index
         std::vector<int32_t> cell_gll_node_index;  // [n_rec_cell * n_node] index into gll_node_ids
@@ -157,13 +159,13 @@ struct ConfigData {
     int restart_stride = 0;     // 0 = no restart
 
     // Source
-    std::vector<double> stf_t;
-    std::vector<double> stf_values;
+    std::vector<gf::Real> stf_t;
+    std::vector<gf::Real> stf_values;
     double source_x = 0.0, source_y = 0.0, source_z = 0.0;
 
     // Source elements (precomputed by preprocess/source_locator.py)
     std::vector<int64_t> src_cell_ids;  // global 1-based element IDs containing source
-    std::vector<double> src_weights;    // flat [n_src_cell, NGLL, NGLL, NGLL] Lagrange weights
+    std::vector<gf::Real> src_weights;  // flat [n_src_cell, NGLL, NGLL, NGLL] Lagrange weights
     int n_src_cell = 0;                 // convenience count
 };
 

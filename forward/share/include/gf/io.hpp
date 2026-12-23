@@ -54,7 +54,7 @@ RankData read_partition_range(const std::string& partition_dir, int effective_ra
 ConfigData read_config(const std::string& path);
 
 /// Helper: read a double-precision dataset from an open HDF5 file.
-std::vector<double> read_dataset_double(hid_t file_id, const std::string& name);
+std::vector<gf::Real> read_dataset_double(hid_t file_id, const std::string& name);
 
 /// Helper: read an int64_t dataset from an open HDF5 file.
 std::vector<int64_t> read_dataset_int64(hid_t file_id, const std::string& name);

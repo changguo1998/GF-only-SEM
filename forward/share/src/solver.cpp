@@ -197,33 +197,34 @@ inline void print_profile(Logger&, const ForwardProfile&) {}
 #endif
 
 // Newmark explicit predict step: ũ = u + dt·v + (dt²/2)·(1-2β)·a
-inline void newmark_predict(double solver_dt, double beta, const std::vector<double>& displacement,
-                            const std::vector<double>& velocity,
-                            const std::vector<double>& acceleration,
-                            std::vector<double>& displacement_tilde) {
+inline void newmark_predict(gf::Real solver_dt, gf::Real beta,
+                            const std::vector<gf::Real>& displacement,
+                            const std::vector<gf::Real>& velocity,
+                            const std::vector<gf::Real>& acceleration,
+                            std::vector<gf::Real>& displacement_tilde) {
     for (size_t i = 0; i < displacement.size(); ++i) {
         displacement_tilde[i] =
             displacement[i] + solver_dt * velocity[i] +
-            (0.5 * solver_dt * solver_dt * (1.0 - 2.0 * beta)) * acceleration[i];
+            (0.5f * solver_dt * solver_dt * (1.0f - 2.0f * beta)) * acceleration[i];
     }
 }
 
 // Newmark correct: a_new = M⁻¹·r; commit predictor and update velocity
-inline void newmark_correct(double solver_dt, double beta, double gamma,
-                            const std::vector<double>& mass, std::vector<double>& displacement,
-                            std::vector<double>& velocity, std::vector<double>& acceleration,
-                            std::vector<double>& residual) {
+inline void newmark_correct(gf::Real solver_dt, gf::Real beta, gf::Real gamma,
+                            const std::vector<gf::Real>& mass, std::vector<gf::Real>& displacement,
+                            std::vector<gf::Real>& velocity, std::vector<gf::Real>& acceleration,
+                            std::vector<gf::Real>& residual) {
     for (size_t i = 0; i < residual.size(); ++i) {
-        double m = mass[i / 3];
-        if (m <= 0.0) {
-            acceleration[i] = 0.0;
+        gf::Real m = mass[i / 3];
+        if (m <= 0.0f) {
+            acceleration[i] = 0.0f;
             continue;
         }
-        double a_old = acceleration[i];
-        double a_new = residual[i] / m;
+        gf::Real a_old = acceleration[i];
+        gf::Real a_new = residual[i] / m;
         displacement[i] += solver_dt * velocity[i] +
-                           solver_dt * solver_dt * ((0.5 - beta) * a_old + beta * a_new);
-        velocity[i] += solver_dt * ((1.0 - gamma) * a_old + gamma * a_new);
+                           solver_dt * solver_dt * ((0.5f - beta) * a_old + beta * a_new);
+        velocity[i] += solver_dt * ((1.0f - gamma) * a_old + gamma * a_new);
         acceleration[i] = a_new;
     }
 }
@@ -325,35 +326,37 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                     (use_global_dof ? " n_rank_node=" + std::to_string(part.n_rank_node)
                                     : " dofs=" + std::to_string(n_local_cell_dof)));
 
-        // Memory estimate (8 bytes per double)
-        size_t mem_bytes = n_rank_dof * 4 * 8;  // displacement, velocity, acceleration, residual
+        // Memory estimate
+        size_t mem_bytes =
+            n_rank_dof * 4 * sizeof(gf::Real);  // displacement, velocity, acceleration, residual
         mem_bytes +=
-            n_local_cell_dof * 4 * 8;  // element-local displacement/velocity/acceleration/residual
+            n_local_cell_dof * 4 *
+            sizeof(gf::Real);  // element-local displacement/velocity/acceleration/residual
         double mem_mb = static_cast<double>(mem_bytes) / (1024.0 * 1024.0);
         GF_FORWARD_DEBUG_LOG(logger, "  est memory (state): " + std::to_string(mem_mb) + " MB");
 
         // === GLL quadrature ===
-        std::vector<double> gll_pts = gll_nodes(cfg.polynomial_order);
-        std::vector<double> gll_wts = gll_weights(cfg.polynomial_order, gll_pts);
-        std::vector<double> D_mat = gll_derivative_matrix(cfg.polynomial_order, gll_pts);
+        std::vector<gf::Real> gll_pts = gll_nodes(cfg.polynomial_order);
+        std::vector<gf::Real> gll_wts = gll_weights(cfg.polynomial_order, gll_pts);
+        std::vector<gf::Real> D_mat = gll_derivative_matrix(cfg.polynomial_order, gll_pts);
 
         // === Allocate state vectors ===
         // Global-sized arrays for CG-SEM (or element-local for backward compat).
         // Element-local temp arrays for the element kernel.
 
-        std::vector<double> displacement(n_rank_dof, 0.0);
-        std::vector<double> velocity(n_rank_dof, 0.0);
-        std::vector<double> acceleration(n_rank_dof, 0.0);
-        std::vector<double> residual(n_rank_dof, 0.0);            // global residual
-        std::vector<double> displacement_tilde(n_rank_dof, 0.0);  // predicted displacement
+        std::vector<gf::Real> displacement(n_rank_dof, 0.0);
+        std::vector<gf::Real> velocity(n_rank_dof, 0.0);
+        std::vector<gf::Real> acceleration(n_rank_dof, 0.0);
+        std::vector<gf::Real> residual(n_rank_dof, 0.0);            // global residual
+        std::vector<gf::Real> displacement_tilde(n_rank_dof, 0.0);  // predicted displacement
 
         // Element-local temp arrays for kernel (always element-local)
-        std::vector<double> local_cell_displacement(n_local_cell_dof, 0.0);
+        std::vector<gf::Real> local_cell_displacement(n_local_cell_dof, 0.0);
 #ifdef DEBUG
-        std::vector<double> local_cell_velocity(n_local_cell_dof, 0.0);
-        std::vector<double> local_cell_acceleration(n_local_cell_dof, 0.0);
+        std::vector<gf::Real> local_cell_velocity(n_local_cell_dof, 0.0);
+        std::vector<gf::Real> local_cell_acceleration(n_local_cell_dof, 0.0);
 #endif
-        std::vector<double> local_cell_residual(n_local_cell_dof, 0.0);
+        std::vector<gf::Real> local_cell_residual(n_local_cell_dof, 0.0);
 #ifdef GF_WITH_CUDA
         CudaDeviceState gpu_state;
 #endif
@@ -374,8 +377,8 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
         // every rank use that same value at shared nodes (without it, each
         // rank damps its own copy of a shared node differently and the
         // copies diverge).
-        std::vector<double> rank_node_mass(n_rank_dof / 3, 0.0);     // [n_rank_node] — node-sized
-        std::vector<double> rank_node_damping(n_rank_dof / 3, 0.0);  // [n_rank_node]
+        std::vector<gf::Real> rank_node_mass(n_rank_dof / 3, 0.0);  // [n_rank_node] — node-sized
+        std::vector<gf::Real> rank_node_damping(n_rank_dof / 3, 0.0);     // [n_rank_node]
         std::vector<int64_t> rank_node_damping_cell(n_rank_dof / 3, -1);  // winning cell id
         if (use_global_dof) {
             for (int e = 0; e < n_local_cell; ++e) {
@@ -391,9 +394,9 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
             }
 
             if (!exchange_patterns.empty()) {
-                std::vector<double> mass_exchange(n_rank_dof, 0.0);
+                std::vector<gf::Real> mass_exchange(n_rank_dof, 0.0);
                 for (int node_id = 0; node_id < part.n_rank_node; ++node_id) {
-                    double m = rank_node_mass[node_id];
+                    gf::Real m = rank_node_mass[node_id];
                     mass_exchange[node_id * 3 + 0] = m;
                     mass_exchange[node_id * 3 + 1] = m;
                     mass_exchange[node_id * 3 + 2] = m;
@@ -515,14 +518,14 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
 
         // Shared helper: compute full-volume strain (all nodes, all cells)
         // Used by both GPU and CPU snapshot paths.
-        auto compute_full_strain = [&](const double* strain_disp) -> std::vector<double> {
-            std::vector<double> full_strain(static_cast<size_t>(n_local_cell) * n_node * 6, 0.0);
+        auto compute_full_strain = [&](const gf::Real* strain_disp) -> std::vector<gf::Real> {
+            std::vector<gf::Real> full_strain(static_cast<size_t>(n_local_cell) * n_node * 6, 0.0);
             for (int elem = 0; elem < n_local_cell; ++elem) {
                 for (int i = 0; i < ngll; ++i) {
                     for (int j = 0; j < ngll; ++j) {
                         for (int k = 0; k < ngll; ++k) {
                             const int node_idx = (i * ngll + j) * ngll + k;
-                            const double* dxi_dx_ptr =
+                            const gf::Real* dxi_dx_ptr =
                                 &part.dxi_dx[static_cast<size_t>(elem) * n_node * 9 +
                                              node_idx * 9];
                             // Element base pointer: stencil reads below add
@@ -530,25 +533,31 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                             // (Previously "+ node_idx * 3" double-offset the
                             // reads — wrong nodes everywhere and out-of-bounds
                             // heap reads at the last element.)
-                            const double* disp_ptr =
+                            const gf::Real* disp_ptr =
                                 &strain_disp[static_cast<size_t>(elem) * n_node * 3];
-                            double dudxi[3] = {0.0, 0.0, 0.0};
-                            double dudeta[3] = {0.0, 0.0, 0.0};
-                            double dudzeta[3] = {0.0, 0.0, 0.0};
+                            gf::Real dudxi[3] = {0.0, 0.0, 0.0};
+                            gf::Real dudeta[3] = {0.0, 0.0, 0.0};
+                            gf::Real dudzeta[3] = {0.0, 0.0, 0.0};
                             for (int s = 0; s < ngll; ++s) {
-                                double Di_s = D_mat[i * ngll + s];
-                                double Dj_s = D_mat[j * ngll + s];
-                                double Dk_s = D_mat[k * ngll + s];
+                                gf::Real Di_s = D_mat[i * ngll + s];
+                                gf::Real Dj_s = D_mat[j * ngll + s];
+                                gf::Real Dk_s = D_mat[k * ngll + s];
                                 int node_sjk = (s * ngll + j) * ngll + k;
                                 int node_isk = (i * ngll + s) * ngll + k;
                                 int node_ijs = (i * ngll + j) * ngll + s;
                                 for (int d = 0; d < 3; ++d) {
-                                    dudxi[d] += Di_s * disp_ptr[3 * node_sjk + d];
-                                    dudeta[d] += Dj_s * disp_ptr[3 * node_isk + d];
-                                    dudzeta[d] += Dk_s * disp_ptr[3 * node_ijs + d];
+                                    // GLL derivatives annihilate constants. Subtract the center to
+                                    // avoid FP32 cancellation.
+                                    const gf::Real ptr_center =
+                                        gf::single_precision
+                                            ? disp_ptr[3 * ((i * ngll + j) * ngll + k) + d]
+                                            : 0;
+                                    dudxi[d] += Di_s * (disp_ptr[3 * node_sjk + d] - ptr_center);
+                                    dudeta[d] += Dj_s * (disp_ptr[3 * node_isk + d] - ptr_center);
+                                    dudzeta[d] += Dk_s * (disp_ptr[3 * node_ijs + d] - ptr_center);
                                 }
                             }
-                            double du_dx[3][3];
+                            gf::Real du_dx[3][3];
                             for (int component = 0; component < 3; ++component) {
                                 du_dx[component][0] = dudxi[component] * dxi_dx_ptr[0] +
                                                       dudeta[component] * dxi_dx_ptr[1] +
@@ -564,9 +573,9 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                             full_strain[strain_offset + 0] = du_dx[0][0];
                             full_strain[strain_offset + 1] = du_dx[1][1];
                             full_strain[strain_offset + 2] = du_dx[2][2];
-                            full_strain[strain_offset + 3] = 0.5 * (du_dx[0][1] + du_dx[1][0]);
-                            full_strain[strain_offset + 4] = 0.5 * (du_dx[0][2] + du_dx[2][0]);
-                            full_strain[strain_offset + 5] = 0.5 * (du_dx[1][2] + du_dx[2][1]);
+                            full_strain[strain_offset + 3] = 0.5f * (du_dx[0][1] + du_dx[1][0]);
+                            full_strain[strain_offset + 4] = 0.5f * (du_dx[0][2] + du_dx[2][0]);
+                            full_strain[strain_offset + 5] = 0.5f * (du_dx[1][2] + du_dx[2][1]);
                         }
                     }
                 }
@@ -575,9 +584,9 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
         };
 
 #ifndef DEBUG
-        auto extract_recording_strain = [&](const std::vector<double>& full_strain) {
+        auto extract_recording_strain = [&](const std::vector<gf::Real>& full_strain) {
             const size_t n_record_cell = part.recording.rec_cell_local.size();
-            std::vector<double> recording_strain(n_record_cell * n_node * 6, 0.0);
+            std::vector<gf::Real> recording_strain(n_record_cell * n_node * 6, 0.0);
             for (size_t record_cell = 0; record_cell < n_record_cell; ++record_cell) {
                 const int local_cell = part.recording.rec_cell_local[record_cell];
                 if (local_cell < 0 || local_cell >= n_local_cell)
@@ -592,8 +601,8 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
 #endif
 
         // === Newmark parameters ===
-        double beta = 0.0;  // explicit central difference
-        double gamma = 0.5;
+        gf::Real beta = 0.0;  // explicit central difference
+        gf::Real gamma = 0.5;
         if (periodic) {
             if (!use_global_dof || part.has_cpml || part.has_attenuation ||
                 direction[0] != "xyz"[cfg.periodic_component] ||
@@ -601,16 +610,16 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 part.vp.size() != part.local_cell2rank_node.size() ||
                 part.vs.size() != part.vp.size() ||
                 std::any_of(part.pml_damping.begin(), part.pml_damping.end(),
-                            [](double damping) { return damping != 0; }))
+                            [](gf::Real damping) { return damping != 0; }))
                 throw std::runtime_error("Incompatible periodic partition or direction");
 
-            const double wavenumber =
+            const gf::Real wavenumber =
                 2 * std::acos(-1.0) * cfg.periodic_mode / cfg.periodic_length_m;
-            const double speed = cfg.periodic_component == 0 ? part.vp.front() : part.vs.front();
-            const double frequency_rad_s = speed * std::abs(wavenumber);
+            const gf::Real speed = cfg.periodic_component == 0 ? part.vp.front() : part.vs.front();
+            const gf::Real frequency_rad_s = speed * std::abs(wavenumber);
             for (size_t node = 0; node < part.local_cell2rank_node.size(); ++node) {
                 const auto index = 3 * part.local_cell2rank_node[node] + cfg.periodic_component;
-                const double phase =
+                const gf::Real phase =
                     wavenumber * std::fmod(part.coords[3 * node], cfg.periodic_length_m);
                 displacement.at(index) = cfg.periodic_amplitude_m * std::cos(phase);
                 velocity.at(index) = cfg.periodic_amplitude_m * frequency_rad_s * std::sin(phase);
@@ -712,7 +721,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
         GF_PROFILE_ACCUMULATE(profile.setup_s, setup_start);
         for (int step = start_step; step < cfg.nsteps; ++step) {
             // A zero-length Newmark step assembles acceleration from the initial field.
-            const double solver_dt = periodic && step == 0 ? 0.0 : cfg.solver_dt;
+            const gf::Real solver_dt = periodic && step == 0 ? 0.0 : cfg.solver_dt;
 #ifdef GF_WITH_CUDA
             // === GPU-native path (single-GPU, no MPI) ===
             // All state vectors live on device. Only copy for I/O.
@@ -729,7 +738,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 if (!exchange_patterns.empty()) {
                     GF_PROFILE_START(stage_start);
                     cuda_copy_utilde_to_host(gpu_state, displacement_tilde.data());
-                    std::vector<double> ut_avg(displacement_tilde);
+                    std::vector<gf::Real> ut_avg(displacement_tilde);
                     exchange_halo(exchange_patterns, ut_avg, 3);
                     for (const auto& pat : exchange_patterns) {
                         for (int dof_idx : pat.recv_dof_indices) {
@@ -771,7 +780,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 GF_CUDA_PROFILE_RECORD(cuda_step_profile, 8);
                 {
                     int dir = (direction == "x") ? 0 : ((direction == "y") ? 1 : 2);
-                    double stf_val = 0.0;
+                    gf::Real stf_val = 0.0;
                     if (step < static_cast<int>(cfg.stf_t.size())) {
                         stf_val = cfg.stf_values[step];
                     }
@@ -833,15 +842,15 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
 #endif
                 }
                 GF_PROFILE_ACCUMULATE(profile.snapshot_gather_s, stage_start);
-                const double* snapshot_displacement = gpu_state.use_global_dof
-                                                          ? local_cell_displacement.data()
-                                                          : displacement.data();
+                const gf::Real* snapshot_displacement = gpu_state.use_global_dof
+                                                            ? local_cell_displacement.data()
+                                                            : displacement.data();
 #ifdef DEBUG
-                const double* snapshot_velocity =
+                const gf::Real* snapshot_velocity =
                     gpu_state.use_global_dof ? local_cell_velocity.data() : velocity.data();
-                const double* snapshot_acceleration = gpu_state.use_global_dof
-                                                          ? local_cell_acceleration.data()
-                                                          : acceleration.data();
+                const gf::Real* snapshot_acceleration = gpu_state.use_global_dof
+                                                            ? local_cell_acceleration.data()
+                                                            : acceleration.data();
 #endif
 
                 GF_PROFILE_RESTART(stage_start);
@@ -888,7 +897,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 //    correctly.
                 if (!exchange_patterns.empty()) {
                     GF_PROFILE_RESTART(stage_start);
-                    std::vector<double> ut_avg(displacement_tilde);
+                    std::vector<gf::Real> ut_avg(displacement_tilde);
                     exchange_halo(exchange_patterns, ut_avg, 3);
                     for (const auto& pat : exchange_patterns) {
                         for (int dof_idx : pat.recv_dof_indices) {
@@ -955,7 +964,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 } else {
                     // Legacy: linear-ramp velocity damping (backward compat)
                     for (int node_id = 0; node_id < part.n_rank_node; ++node_id) {
-                        double d = rank_node_damping[node_id];
+                        gf::Real d = rank_node_damping[node_id];
                         if (d > 0.0) {
                             int base = node_id * 3;
                             velocity[base + 0] -= d * velocity[base + 0];
@@ -970,7 +979,7 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                 GF_PROFILE_RESTART(stage_start);
                 {
                     int dir = (direction == "x") ? 0 : ((direction == "y") ? 1 : 2);
-                    double stf_val = 0.0;
+                    gf::Real stf_val = 0.0;
                     if (step < static_cast<int>(cfg.stf_t.size())) {
                         stf_val = cfg.stf_values[step];
                     }
@@ -984,8 +993,8 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
                             for (int k = 0; k < ngll; ++k) {
                                 for (int j = 0; j < ngll; ++j) {
                                     for (int i = 0; i < ngll; ++i) {
-                                        double w = cfg.src_weights[weight_off +
-                                                                   (i * ngll + j) * ngll + k];
+                                        gf::Real w = cfg.src_weights[weight_off +
+                                                                     (i * ngll + j) * ngll + k];
                                         if (w == 0.0)
                                             continue;
                                         int node_off = (i * ngll + j) * ngll + k;
@@ -1043,12 +1052,12 @@ int run_forward(const std::string& direction, bool resume_mode, int effective_np
 #endif
                 }
                 GF_PROFILE_ACCUMULATE(profile.snapshot_gather_s, stage_start);
-                const double* snapshot_displacement =
+                const gf::Real* snapshot_displacement =
                     use_global_dof ? local_cell_displacement.data() : displacement.data();
 #ifdef DEBUG
-                const double* snapshot_velocity =
+                const gf::Real* snapshot_velocity =
                     use_global_dof ? local_cell_velocity.data() : velocity.data();
-                const double* snapshot_acceleration =
+                const gf::Real* snapshot_acceleration =
                     use_global_dof ? local_cell_acceleration.data() : acceleration.data();
 #endif
 

@@ -172,16 +172,20 @@ SLS attenuation data (`tau_sigma`, `tau_epsilon_mu`, `tau_epsilon_kappa`) is sto
 
 ## Core Types
 
+正演波场、单元残差、材料系数、C-PML 与 SLS 记忆变量均使用 `gf::Real`。默认类型为 `float`，启用 `GF_DOUBLE_PRECISION` 后为 `double`。MPI 按缓冲区类型传输数据。单元编号与阻尼值的打包归约保留双精度，避免舍入丢失小数部分。时间配置、GLL 节点求根和部分 SLS 系数预计算也保留双精度。
+
+GLL 求导矩阵每行之和为零。单精度路径先减去求导点的位移，再沿各轴求导，使刚体平移的应变严格为零。双精度路径保留原求和方式。HDF5 读写时按内存类型转换，断点文件仍使用 FP64。
+
 ```
-using Vec3  = Eigen::Vector3d;
-using Mat33 = Eigen::Matrix3d;
-using Mat93 = Eigen::Matrix<double, 9, 3>;  // ∂x/∂ξ (9 partials as 9×3)
+using Vec3  = Eigen::Matrix<gf::Real, 3, 1>;
+using Mat33 = Eigen::Matrix<gf::Real, 3, 3>;
+using Mat93 = Eigen::Matrix<gf::Real, 9, 3>;  // ∂x/∂ξ (9 partials as 9×3)
 
 struct GLLQuad {
     int N;
-    std::vector<double> points;      // N+1
-    std::vector<double> weights;     // N+1
-    std::vector<double> derivatives; // (N+1)×(N+1) flattened
+    std::vector<gf::Real> points;      // N+1
+    std::vector<gf::Real> weights;     // N+1
+    std::vector<gf::Real> derivatives; // (N+1)×(N+1) flattened
 };
 
 // Per-rank data (subset of partition_{r}.h5)

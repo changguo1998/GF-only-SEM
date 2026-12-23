@@ -35,8 +35,8 @@ public:
     /// @param[in] n_local_cell       number of local elements
     /// @param[in] ngll               GLL order per axis
     /// @return true if source location was found in a local element
-    bool locate(double src_x, double src_y, double src_z, const std::vector<double>& coords,
-                const std::vector<double>& dxi_dx, int n_local_cell, int ngll);
+    bool locate(double src_x, double src_y, double src_z, const std::vector<gf::Real>& coords,
+                const std::vector<gf::Real>& dxi_dx, int n_local_cell, int ngll);
 
     /// Apply the source force to the RHS at the current time step.
     ///
@@ -47,8 +47,8 @@ public:
     /// @param[in] force_x,force_y,force_z  source force components
     /// @param[in] rank_data                per-rank metadata
     /// @param[in,out] rhs                  right-hand side, accumulated into
-    void apply(double force_x, double force_y, double force_z, const RankData& rank_data,
-               std::vector<double>& rhs) const;
+    void apply(gf::Real force_x, gf::Real force_y, gf::Real force_z, const RankData& rank_data,
+               std::vector<gf::Real>& rhs) const;
 };
 
 }  // namespace gf

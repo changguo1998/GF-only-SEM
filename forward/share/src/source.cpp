@@ -15,12 +15,12 @@ static inline int idx3(int i, int j, int k, int ngll) {
 }
 
 bool PointForceSource::locate(double src_x, double src_y, double src_z,
-                              const std::vector<double>& coords, const std::vector<double>& dxi_dx,
-                              int n_local_cell, int ngll) {
+                              const std::vector<gf::Real>& coords,
+                              const std::vector<gf::Real>& dxi_dx, int n_local_cell, int ngll) {
     const int n_node = ngll * ngll * ngll;
     const int stride3 = n_node * 3;
     const int stride9 = n_node * 9;
-    const std::vector<double>& nodes = gll_nodes(ngll - 1);
+    const std::vector<gf::Real>& nodes = gll_nodes(ngll - 1);
 
     const int max_iter = 20;
     const double tol = 1.0e-10;
@@ -32,9 +32,9 @@ bool PointForceSource::locate(double src_x, double src_y, double src_z,
         double xi = 0.0, eta = 0.0, zeta = 0.0;
 
         for (int iter = 0; iter < max_iter; ++iter) {
-            std::vector<double> lx = lagrange_basis(xi, nodes);
-            std::vector<double> ly = lagrange_basis(eta, nodes);
-            std::vector<double> lz = lagrange_basis(zeta, nodes);
+            std::vector<gf::Real> lx = lagrange_basis(xi, nodes);
+            std::vector<gf::Real> ly = lagrange_basis(eta, nodes);
+            std::vector<gf::Real> lz = lagrange_basis(zeta, nodes);
 
             double xv = 0, yv = 0, zv = 0;
             for (int i = 0; i < ngll; ++i) {
@@ -81,9 +81,9 @@ bool PointForceSource::locate(double src_x, double src_y, double src_z,
 
         if (std::abs(xi) <= 1.0 + 1e-8 && std::abs(eta) <= 1.0 + 1e-8 &&
             std::abs(zeta) <= 1.0 + 1e-8) {
-            std::vector<double> lx = lagrange_basis(xi, nodes);
-            std::vector<double> ly = lagrange_basis(eta, nodes);
-            std::vector<double> lz = lagrange_basis(zeta, nodes);
+            std::vector<gf::Real> lx = lagrange_basis(xi, nodes);
+            std::vector<gf::Real> ly = lagrange_basis(eta, nodes);
+            std::vector<gf::Real> lz = lagrange_basis(zeta, nodes);
 
             double xv = 0, yv = 0, zv = 0;
             for (int i = 0; i < ngll; ++i) {
@@ -133,8 +133,8 @@ bool PointForceSource::locate(double src_x, double src_y, double src_z,
     return false;
 }
 
-void PointForceSource::apply(double force_x, double force_y, double force_z,
-                             const RankData& rank_data, std::vector<double>& rhs) const {
+void PointForceSource::apply(gf::Real force_x, gf::Real force_y, gf::Real force_z,
+                             const RankData& rank_data, std::vector<gf::Real>& rhs) const {
     int ngll = rank_data.ngll;
     int n_node = ngll * ngll * ngll;
 
@@ -149,7 +149,7 @@ void PointForceSource::apply(double force_x, double force_y, double force_z,
         return;
 
     int node_idx = elem_idx * n_node + (gll_i * ngll + gll_j) * ngll + gll_k;
-    const double weight = (wy == 0.0 && wz == 0.0) ? wx : (wx * wy * wz);
+    const gf::Real weight = (wy == 0.0 && wz == 0.0) ? wx : (wx * wy * wz);
     rhs[node_idx * 3 + 0] += weight * force_x;
     rhs[node_idx * 3 + 1] += weight * force_y;
     rhs[node_idx * 3 + 2] += weight * force_z;
