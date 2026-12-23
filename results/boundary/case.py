@@ -18,7 +18,7 @@ def prepare(model, stride, layers, spacing, width, extension):
     padding = width - 5 + extension
     size = 50 + 2 * padding
     depth = 25 + padding
-    if model == "compact":
+    if model in ("compact", "strata"):
         size = 22 + 2 * width
         depth = 11 + width
         padding = width - 14
@@ -52,7 +52,7 @@ def prepare(model, stride, layers, spacing, width, extension):
     )
     if model in ("uniform", "compact", "mpi"):
         settings.update(VP_TOP_M_S=5000.0, VS_TOP_M_S=3000.0, DENSITY_TOP_KG_M3=2700.0)
-    if model == "compact":
+    if model in ("compact", "strata"):
         settings["source_y_m"] = (width + 11.5) * 1000
     Path("config.py").write_text(
         (base / "config.py").read_text() + "".join(f"\n{k} = {v!r}" for k, v in settings.items())
@@ -77,7 +77,7 @@ def prepare(model, stride, layers, spacing, width, extension):
         assert actual == stride, (actual, stride)
 
 
-def extract(name):
+def extract(name, targets=None, frames=146, destination=folder):
     from scipy.spatial import cKDTree
 
     with h5py.File("config.h5") as file:
@@ -85,11 +85,12 @@ def extract(name):
         signal = file["source/stf_values"][:]
         times = file["source/stf_t"][:]
         settings = file["simulation"].attrs
-        steps = np.arange(146) * settings["snapshot_stride"]
+        steps = np.arange(frames) * settings["snapshot_stride"]
         interval = settings["solver_dt"]
-    targets = np.tile(source, (5, 1))
-    targets[:, 0] += np.arange(2000, 15000, 3000)
-    targets[:, 2] = 0
+    if targets is None:
+        targets = np.tile(source, (5, 1))
+        targets[:, 0] += np.arange(2000, 15000, 3000)
+        targets[:, 2] = 0
     nodes = []
     for rank in range(16):
         with h5py.File(f"partitions/partition_{rank}.h5") as file:
@@ -114,7 +115,7 @@ def extract(name):
                 values[frame, mask] = record["displacement"][0, cells, :, :][index, local % 125]
     assert np.isfinite(values).all()
     np.savez(
-        folder / f"{name}.npz",
+        destination / f"{name}.npz",
         mpi=mpi,
         xyz=points[indices],
         source=source,

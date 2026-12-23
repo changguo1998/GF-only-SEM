@@ -4,6 +4,8 @@
 PML 取整数层，厚度约为 4.91～5.40 km。CFL 时间步与最近 GLL 点也可能变化。
 比较时应使用回波前的相同时间窗，在实际采样坐标求参考解。
 
+另有[固定 26 个实际采样点的三网格对照](../../results/elastic/README.md)，使用中心垂直点力，与本组偏心震源的结果分开记录。
+
 **28³ is the agreed ceiling** — no denser grids will be added. Memory is the
 binding constraint: estimated postprocess peak ~57 GB at 28³ vs ~89 GB for a
 hypothetical 32³ on this 125 GB host.
