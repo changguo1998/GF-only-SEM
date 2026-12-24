@@ -150,11 +150,13 @@ def compute_pml_profiles(
     ]
 
     pml_cells = np.where(is_pml)[0]
+    if len(pml_cells) > 0:
+        # SPECFEM3D uses the global maximum P-wave speed for all PML profiles.
+        vp_max = float(np.max(vp))
+        vp_flat = np.full(n_node, vp_max, dtype=np.float64)
     for e in pml_cells:
         region = _get_region(pml_regions, e)
         coords_flat = gll_coords[e].reshape(-1, 3)  # [n_node, 3]
-        # SPECFEM3D uses the global maximum P-wave speed for all PML profiles.
-        vp_flat = np.full(n_node, float(np.max(vp)), dtype=np.float64)
 
         for axis, face_key, boundary_val, direction_sign in faces:
             width = pml_widths.get(face_key, 0.0)
@@ -275,7 +277,7 @@ def _separate_pml_parameters(
     # Per-element, per-node separation (lines 1447-1833)
     for e in pml_cells:
         region = int(pml_regions[e])
-        if region == 0:
+        if region not in (CPML_XY_ONLY, CPML_XZ_ONLY, CPML_YZ_ONLY, CPML_XYZ):
             continue
 
         for n in range(n_node):

@@ -20,12 +20,12 @@
 
 1. [非周期基准](../results/forward-baseline/README.md)保存了改动前 20 个单卡算例的固定坐标波形、参数及参考解对照。该归档保留材料界面修正前的结果。
 1. [PyFK 参考解复核](../results/forward-baseline/recheck_fk.sh)使用原始正演采样重算六例共 29 个测点，检查时间采样、波数积分截断、地表源外推和 LOH.3 的波速参考频率。该流程不执行正演，不能代替非周期回归。
-1. [三机制 SLS 波形对照](../results/sls/README.md)使用 SeisCL 和 PyFK 复核六组共 16 个测点。表中相对 L2 只作记录，横波频谱比的振幅和相位门限单独使用。
+1. [三机制 SLS 波形对照](../results/sls/README.md)使用 SeisCL 和 PyFK 复核六组共 16 个测点，并固化纵波频谱比门限（振幅相对误差 `≤10%`、相位误差 `≤0.10 rad`）与 SLS 全波形门限（相对 L2 `≤2%`、`scale ∈ [0.98, 1.02]`、`corr ≥ 0.999`）。[收敛诊断脚本](../results/sls/convergence.py)及 [`convergence.csv`](../results/sls/convergence.csv) 补充 5/7/10 层 C-PML 扫描、时间步/厚度/空间分解和 `34×34×15` 半空间扩域定位。
 1. [周期平面波短时检查](../examples/forward-benchmarks/README.md#%E5%91%A8%E6%9C%9F%E5%B9%B3%E9%9D%A2%E6%B3%A2)覆盖单进程 CPU、双进程和三进程 MPI、单卡 CUDA。2026 年 12 月 21 日，12³ 个四阶单元的 0.1 s 检查通过。周期节点去重后，末帧 P、S 波位移相对 L2 分别为 0.00996% 和 0.04608%。
 1. [周期平面波收敛报告](../results/periodic/README.md)记录 10 个单卡算例，验证 15 秒末帧位移的二阶时间收敛。
 1. [网格加密复核](../results/refinement/README.md)包含 24 组周期平面波和 3 组大型分层正演。前者用时间外推和独立模态解分离空间误差，后者固定时间步比较顶层 1、2、4 层单元。复现历史空间收敛阶时使用双精度。报告末尾提供归档数据复核命令。两组均只记录误差，不设停测阈值。
 1. [水平加密与吸收层对照](../results/boundary/README.md)新增 14 次正演，复用顶层四单元结果。均匀与分层模型均比较水平间距，该批吸收层厚度对照采用均匀模型。
-1. [弹性波五项复核](../results/elastic/README.md)补充分层吸收边界、固定测点全空间与正入射界面测试，并复用均匀和分层半空间波形。报告提供 97 条指标的离线复核命令。误差只记录。
+1. [弹性波五项复核](../results/elastic/README.md)补充分层吸收边界、固定测点全空间、正入射界面测试，以及波速+密度跳变的斜入射 P-SV/SH 波型转换与超临界渐逝透射 Zoeppritz 验证（[`zoeppritz.py`](../results/elastic/zoeppritz.py)、[`zoeppritz.csv`](../results/elastic/zoeppritz.csv)），并复用均匀和分层半空间波形。报告提供 97 条基础指标的离线复核命令。
 
 ### 非周期回归的两轮对照
 
@@ -61,7 +61,8 @@
 | `tests/preprocess/test_topology_reader.py` | 拓扑 schema、方向约定与错误文件 |
 | `tests/test_analytical_compare.py` | 解析比较、尺度拟合、接收点选择 |
 | `tests/test_attenuation_injection.py` | Qμ/Qκ 独立拟合、SLS 注入、模量校正与弹性极限 |
-| `tests/test_finite_q_propagation.py` | SLS 解析传递函数、门限与两种 record schema 读取 |
+| `tests/test_finite_q_propagation.py` | SLS 横波与纵波解析传递函数、频谱比与全波形验收门限及两种 record schema 读取 |
+| `tests/test_zoeppritz_interface.py` | Zoeppritz 解析反射/透射系数、能量守恒、临界角后渐逝波与 CUDA 斜入射波型转换端到端回归 |
 | `tests/test_sls_memory.py` | 应变驱动记忆变量、稳态、体积/偏量独立性 |
 | `tests/test_restart_trajectory.py` | C-PML 与有限 Q SLS 下 CPU-MPI/CUDA 连续运行与 `--resume` 轨迹差分 |
 | `tests/test_waveform_validation.py` | 解析算例门限和三倍幅值错误回归 |

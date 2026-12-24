@@ -7,11 +7,11 @@
 
 **历史基准**。以下各专题的原始物理基准使用双精度。
 
-[三机制 SLS 波形对照](../../results/sls/README.md)汇总了五组全空间和三组半空间 CUDA 复测。修正记忆变量更新顺序并扩大计算域后，剪切、体积和联合衰减的最大位移相对 L2 分别为 0.891%、1.392% 和 1.220%。均匀和分层黏弹性半空间复测的最大位移相对 L2 分别为 1.215% 和 0.477%。LOH.3 点力版对照三机制 PyFK 的最大速度相对 L2 为 0.339%。
+[三机制 SLS 波形对照](../../results/sls/README.md)汇总了五组全空间和三组半空间 CUDA 复测，并补齐 C-PML 5/7/10 层扫描、扩大域时间步/厚度/空间分解（[`convergence.csv`](../../results/sls/convergence.csv)）及 `34×34×15` 半空间扩域定位。修正记忆变量更新顺序并扩大计算域后，剪切、体积和联合衰减的最大位移相对 L2 分别为 0.891%、1.392% 和 1.220%（时间步减半后降至 0.790%、0.846%）；扩域后均匀和分层黏弹性半空间最大相对 L2 分别为 0.141% 和 0.468%（原 `layer pt2` 从 0.445% 降至 0.143%）。已固化纵波频谱比（`≤10% / ≤0.10 rad`）与 SLS 全波形（`≤2% / [0.98, 1.02] / ≥0.999`）正式门限，扩域与半空间全部通过。
 
 2026 年 12 月 22 日完成[材料界面回归](../../results/interface/README.md)。沿用[原基准](../../results/forward-baseline/README.md)校正后的 PyFK 参考波形，六个分层模型的 29 个测点误差均下降。三个小型分层模型的位移相对 L2 最高为 0.645%，LOH.1、LOH.3 点力版的速度相对 L2 最高分别为 0.303%、2.705%。其中 LOH.3 使用记忆应力修正前的正演记录和等效 Q 参考解。
 
-[弹性波五项复核](../../results/elastic/README.md)中，固定测点的全空间误差随网格加密下降。分层半空间仍有晚到波偏差。14 千米处，粗网格前 10 秒相对 L2 为 11.204%。500 米网格仅记录到 7.3 秒，该窗内误差为 0.388%。[原水平加密报告](../../results/boundary/README.md)同一测点为 0.457%，两次 PyFK 参考采用的震源采样间隔不同。下表的“通过”仅适用于各报告所列工况。
+[弹性波五项复核](../../results/elastic/README.md)中，固定测点的全空间误差随网格加密下降，新增波速+密度跳变斜入射 P/SV/SH 波型转换及超临界渐逝透射三档网格 Zoeppritz 验证（细网格全场相对 L2 `0.080%–0.176%`，见 [`zoeppritz.csv`](../../results/elastic/zoeppritz.csv)）。分层半空间仍有晚到波偏差。14 千米处，粗网格前 10 秒相对 L2 为 11.204%。500 米网格仅记录到 7.3 秒，该窗内误差为 0.388%。[原水平加密报告](../../results/boundary/README.md)同一测点为 0.457%，两次 PyFK 参考采用的震源采样间隔不同。下表的“通过”仅适用于各报告所列工况。
 
 **物理精度**。均匀全空间、自由表面和层状界面的主波均有独立参考解对照。
 40³ 全空间回波前远场的拟合相对 L2 为 1.46%。该结果只覆盖选定的时间窗，
@@ -23,13 +23,13 @@
 
 | 编号 | 类别 | 报告 | 状态 | 结论与适用范围 |
 | ---: | --- | --- | --- | --- |
-| 1 | 基础实现 | [自动化回归](01-foundation/automated-tests.md) | 通过 | Python 新增 `test_restart_trajectory.py` 与界面点源测试，CTest 新增 SLS restart 用例；发布前显式启用 `GF_RUN_CPP_PREPROCESS_SMOKE=1` |
+| 1 | 基础实现 | [自动化回归](01-foundation/automated-tests.md) | 通过 | 新增 `test_zoeppritz_interface.py` 与扩展 `test_finite_q_propagation.py`（纵波与全波形门限）；发布前启用 `GF_RUN_CPP_PREPROCESS_SMOKE=1` |
 | 2 | 基础实现 | [C++ 预处理](01-foundation/preprocessing.md) | 通过 | 地表源定位正确，三方向输出可供后处理读取 |
 | 3 | 基础实现 | [波场记录](01-foundation/record-schema.md) | 通过 | Debug 四类场覆盖全部本地单元，Release 保存浅层应变 |
 | 4 | 弹性波 | [全空间与 Stokes 解](02-elastic/fullspace.md) | 通过 | 20³ 验证参考时间精度，40³ 通过同批波形对照定位旧参考解误差 |
 | 5 | 弹性波 | [均匀半空间与 Lamb 解](02-elastic/halfspace.md) | 通过 | 10 个地表点的主波平均相关系数为 0.9999 |
 | 6 | 弹性波 | [层状介质与 PyFK](02-elastic/layered.md) | 通过 | 含 278/100/0 m 及精确 500 m 界面点源主波通过，晚期波形偏差较大 |
-| 7 | 黏弹性 | [SLS 本构与传播](03-viscoelastic/attenuation.md) | 分项验证 | 弹性极限和横波三频点频谱比达标，[全波形误差](../../results/sls/README.md)仅作测量 |
+| 7 | 黏弹性 | [SLS 本构与传播](03-viscoelastic/attenuation.md) | 通过 | 弹性极限、横/纵波频谱比与 SLS 全波形门限达标；C-PML 5/7/10 扫描、时间步/空间分解及 `layer_wide` 远点定位（`0.445%→0.143%`）完成 |
 | 8 | 数值精度 | [网格与扩域](04-numerics/grid-convergence.md) | 仅作测量 | 原五网格末级误差略增，固定测点对照从 0.10015% 降至 0.05490% |
 | 9 | 稳定性 | [C-PML](04-numerics/cpml.md) | 通过 | 限制时间步后无发散，均匀介质[紧凑域对照](../../results/boundary/README.md)中吸收层从 3 增至 10 千米，最大相对扩域 L2 从 0.445% 降至 0.0273% |
 | 10 | 大型模型 | [均匀半空间](05-large-domain/halfspace.md) | 仅作测量 | 统一比较前 7.3 秒，水平间距从 1000 米减至 500 米，最大误差从 1.567% 降至 0.268% |
@@ -39,7 +39,7 @@
 | 14 | 工程能力 | [断点续算](07-engineering/restart.md) | 通过 | 修复 FP32 `time_s` 与全局 DOF `pml_damping`；CPU-MPI 逐位一致，CUDA 达 `~1e-7`（FP32）/ `~1e-16`（FP64） |
 | 15 | 工程能力 | [耗时与容量](07-engineering/performance.md) | 仅作测量 | 实测 40³ 可完成，存储与后处理内存须单独估算 |
 | 16 | 数值精度 | [周期平面波](../../results/periodic/README.md) | 已测量 | 均匀弹性介质中 P、S 波位移均呈二阶时间收敛，双精度下[分离时间误差后](../../results/refinement/README.md)空间误差逐级下降，观测阶有波动 |
-| 17 | 弹性波 | [五项复核](../../results/elastic/README.md) | 仅作测量 | 分层吸收层加厚后与扩大域的差异下降，密度跳变界面的 P、S 波正入射系数接近理论值 |
+| 17 | 弹性波 | [五项复核](../../results/elastic/README.md) | 仅作测量 | 分层吸收层加厚后差异下降；波速+密度跳变斜入射 P/SV/SH 转换及超临界渐逝透射 Zoeppritz 细网格全场 L2 `0.080%–0.176%` |
 | 18 | 数值精度 | [单、双精度对照](../../results/precision/README.md) | 仅作测量 | 已补齐三主算例 `greens_tensor` 后处理回归（≤ `8.08e-6`）与同版本 `sls_transfer` 对照 |
 
 ## 如何解读

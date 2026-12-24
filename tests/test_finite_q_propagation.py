@@ -4,8 +4,16 @@ import pytest
 
 from examples._shared.finite_q_propagation import (
     AMPLITUDE_RELATIVE_ERROR_LIMIT,
+    LONGITUDINAL_AMPLITUDE_RELATIVE_ERROR_LIMIT,
+    LONGITUDINAL_PHASE_ERROR_LIMIT_RAD,
     PHASE_ERROR_LIMIT_RAD,
+    SLS_WAVEFORM_CORRELATION_MIN,
+    SLS_WAVEFORM_RELATIVE_L2_LIMIT,
+    SLS_WAVEFORM_SCALE_MAX,
+    SLS_WAVEFORM_SCALE_MIN,
+    analytical_longitudinal_relative_transfer,
     analytical_relative_transfer,
+    evaluate_sls_waveform_gate,
     evaluate_transfer_error,
     load_receiver_signals,
 )
@@ -109,3 +117,74 @@ def test_load_receiver_signals_reads_debug_all_cell_schema(tmp_path):
 
     np.testing.assert_allclose(times_s, [0.0, 0.04])
     np.testing.assert_allclose(signals, [[1.0, 3.0], [2.0, 4.0]])
+
+
+def test_longitudinal_relative_transfer_elastic_limit_and_independent_formula():
+    elastic_transfer = analytical_longitudinal_relative_transfer(
+        frequency_hz=1.0,
+        near_distance_m=5000.0,
+        far_distance_m=10000.0,
+        density_kg_m3=2700.0,
+        shear_modulus_unrelaxed_pa=2700.0 * 3000.0**2,
+        bulk_modulus_unrelaxed_pa=2700.0 * 5000.0**2 - 4.0 / 3.0 * 2700.0 * 3000.0**2,
+        tau_sigma_s=TAU_SIGMA_S,
+        tau_epsilon_kappa_s=TAU_SIGMA_S,
+    )
+    assert elastic_transfer == pytest.approx(1.0 + 0.0j, abs=1.0e-12)
+
+    density = 2700.0
+    shear_modulus = density * 3000.0**2
+    bulk_unrelaxed = density * 5000.0**2 - 4.0 / 3.0 * shear_modulus
+    frequency_hz = 1.0
+    omega = 2.0 * np.pi * frequency_hz
+    tau_ratio = TAU_EPSILON_MU_S / TAU_SIGMA_S
+    weights = (tau_ratio - 1.0) / np.sum(tau_ratio)
+    modulus_ratio = 1.0 - np.sum(weights / (1.0 + 1j * omega * TAU_SIGMA_S))
+
+    def axial_reference(distance_m: float, kappa: complex) -> complex:
+        shear_k = omega * np.sqrt(density / shear_modulus)
+        pressure_k = omega * np.sqrt(density / (kappa + 4.0 * shear_modulus / 3.0))
+        pressure_wave = np.exp(-1j * pressure_k * distance_m)
+        shear_wave = np.exp(-1j * shear_k * distance_m)
+        return (
+            pressure_k**2 * pressure_wave / distance_m
+            + 2.0
+            * (
+                shear_wave * (1.0 + 1j * shear_k * distance_m)
+                - pressure_wave * (1.0 + 1j * pressure_k * distance_m)
+            )
+            / distance_m**3
+        )
+
+    expected = (
+        axial_reference(10000.0, bulk_unrelaxed * modulus_ratio)
+        / axial_reference(5000.0, bulk_unrelaxed * modulus_ratio)
+    ) / (axial_reference(10000.0, bulk_unrelaxed) / axial_reference(5000.0, bulk_unrelaxed))
+
+    measured = analytical_longitudinal_relative_transfer(
+        frequency_hz=frequency_hz,
+        near_distance_m=5000.0,
+        far_distance_m=10000.0,
+        density_kg_m3=density,
+        shear_modulus_unrelaxed_pa=shear_modulus,
+        bulk_modulus_unrelaxed_pa=bulk_unrelaxed,
+        tau_sigma_s=TAU_SIGMA_S,
+        tau_epsilon_kappa_s=TAU_EPSILON_MU_S,
+    )
+    assert abs(measured) < 1.0
+    assert measured == pytest.approx(expected, rel=1.0e-12, abs=1.0e-12)
+    check = evaluate_transfer_error(
+        measured,
+        expected,
+        amplitude_limit=LONGITUDINAL_AMPLITUDE_RELATIVE_ERROR_LIMIT,
+        phase_limit_rad=LONGITUDINAL_PHASE_ERROR_LIMIT_RAD,
+    )
+    assert check.passed
+
+
+def test_evaluate_sls_waveform_gate_accepts_and_rejects_boundaries():
+    assert evaluate_sls_waveform_gate(0.0139, 1.0004, 0.99990)
+    assert not evaluate_sls_waveform_gate(SLS_WAVEFORM_RELATIVE_L2_LIMIT + 0.001, 1.0, 0.9999)
+    assert not evaluate_sls_waveform_gate(0.01, SLS_WAVEFORM_SCALE_MAX + 0.005, 0.9999)
+    assert not evaluate_sls_waveform_gate(0.01, SLS_WAVEFORM_SCALE_MIN - 0.005, 0.9999)
+    assert not evaluate_sls_waveform_gate(0.01, 1.0, SLS_WAVEFORM_CORRELATION_MIN - 0.0005)

@@ -55,5 +55,23 @@
 - `examples/finite-q-propagation`（26×22×22、FP32 Debug、单卡 CUDA 与 2 进程 CPU-MPI）：0.75 / 0.875 / 1.0 Hz 最大振幅误差 `1.56%`（≤ 12%），最大相位误差 `0.0285 rad`（≤ 0.11 rad），两后端一致，详见[后端一致性报告](../06-consistency/backend.md)。
 - 同版本 FP32 与 FP64 频谱比对照（数据见 [`results/precision/metrics.csv`](../../../results/precision/metrics.csv)）：
   - `finite-q-propagation`（26×22×22）：振幅相对误差 `0.50%–2.03%`，相位误差 `0.0015–0.0087 rad`。
-  - `finite-q-p`（30×22×22，仅体积衰减）：振幅相对误差 `0.77%–3.40%`，相位误差 `0.0240–0.0315 rad`（纵波尚无正式验收门限）。
+  - `finite-q-p`（30×22×22，仅体积衰减）：振幅相对误差 `0.77%–3.40%`，相位误差 `0.0240–0.0315 rad`。
   - FP32 相对 FP64 的振幅相对误差差异 ≤ `7.08×10⁻⁷`，相位误差差异 ≤ `2.60×10⁻⁷ rad`。
+
+## 正式验收门限与误差分解（2026 年 12 月）
+
+### 1. 纵波频谱比与全波形验收门限
+
+`examples/_shared/finite_q_propagation.py` 已补齐解析纵波传递函数（`analytical_longitudinal_relative_transfer`）并固化两类正式门限（由 `tests/test_finite_q_propagation.py` 回归覆盖）：
+
+- **纵波（`Qκ`）频谱比门限**：振幅相对误差 `≤ 10%`（`LONGITUDINAL_AMPLITUDE_RELATIVE_ERROR_LIMIT = 0.10`），相位误差 `≤ 0.10 rad`（`LONGITUDINAL_PHASE_ERROR_LIMIT_RAD = 0.10`）。`results/precision/metrics.csv` 中 `finite-q-p` 的 FP32/FP64 三频点实测最大误差为 `3.40%` / `0.0315 rad`，全部通过。
+- **三机制 SLS 全波形门限**（`evaluate_sls_waveform_gate`）：原始相对 L2 `≤ 2%`、投影系数 `scale ∈ [0.98, 1.02]`、相关系数 `corr ≥ 0.999`。扩域全空间（`shear`、`bulk_wide`、`joint_wide`）及半空间/分层/LOH.3 全部通过；未扩域紧凑盒 `bulk pt1`（`2.262%`）和 `joint pt0–pt2`（`2.272%–2.545%`）超出 2%。
+
+### 2. C-PML 厚度扫描、误差分解与分层远点定位
+
+完整数据见 [`results/sls/convergence.csv`](../../../results/sls/convergence.csv) 与 [`results/sls/README.md`](../../../results/sls/README.md)：
+
+- **C-PML 5/7/10 层扫描**（固定 `20×12×12 km` 物理区、`dt = 16.67 ms`）：相对 `pml10` 的外边界回波从 `5→7` 层单调降至 `0.0147%–0.0763%`（5 层为 `0.0402%–0.2380%`），而相对 SeisCL 的总误差变化 `≤ 0.04%`，确认紧凑域 `2.2%–2.6%` 误差主要来自近界内界面反射与时间频散而非外边界穿透。
+- **扩大域时间步、厚度与空间分解**（`26×18×18 km`）：时间步减半（`16.67→8.33 ms`）使直达波早窗误差下降 2.7–4.2 倍（`bulk_wide pt1`: `1.1071%→0.2747%`；`joint_wide pt2`: `0.7801%→0.1843%`），相位滞后从 `-0.77~-1.55 ms` 降至 `-0.11~-0.46 ms`；5→7 层仅改变晚窗 `0.001%–0.003%`；`joint_fine_h667`（`h = 2/3 km`）中 `pt1` 早窗进一步降至 `0.1547%`，而晚窗因物理区缩小回升至 `0.8014%–1.3487%`。
+- **半空间扩域（`34×34×15`，5 层 C-PML）**：`halfspace pt2` 从 `1.215%` 降至 `0.1409%`（`scale: 1.00529→0.99984`）；`layer pt2` 从 `0.445%` 降至 `0.1426%`（`scale: 1.00332→1.00020`、`corr = 0.9999990`），证实记忆应力修正后 `layer pt2` 的 `0.325%→0.445%` 升高源自原 `22×22×11` 网格的 3 层近界 PML 效应。
+- 全部 18 条 `wide_decomp` 与 6 条 `surface_wide` 记录均通过 SLS 全波形正式门限。
