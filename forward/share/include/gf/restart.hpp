@@ -39,7 +39,7 @@ struct RestartState {
 
 /// Writes full-volume restart state (latest-only overwrite).
 ///
-/// File layout: restart/{direction}/restart_{r}.h5
+/// File layout: wavefields/{direction}/restart_{r}.h5
 ///   Attributes: rank, source_direction, step, time_s, ngll
 ///               use_global_dof (int, 0 or 1)
 ///               n_rank_node (int, only when use_global_dof=1)
@@ -76,7 +76,7 @@ public:
     /// \param velocity     State vector
     /// \param acceleration State vector
     /// \param pml_damping  PML damping field
-    void write(int step, gf::Real time_s, const std::vector<gf::Real>& displacement,
+    void write(int step, double time_s, const std::vector<gf::Real>& displacement,
                const std::vector<gf::Real>& velocity, const std::vector<gf::Real>& acceleration,
                const std::vector<gf::Real>& pml_damping,
                const struct RankData* cpml_part = nullptr);

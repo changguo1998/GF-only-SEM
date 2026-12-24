@@ -266,3 +266,56 @@ class TestLocateSourceBuried:
         )
         assert result["n_src_cell"] == 1
         assert result["mode"] == "surface"
+
+    def test_buried_source_exact_z_interface_shared_face(self):
+        """Source exactly on a shared z interface splits weights equally across two cells."""
+        polynomial_order = 4
+        ngll = polynomial_order + 1
+        n_cell = 2
+        n_surface = 12
+        cell_to_surface = np.array([[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], dtype=np.int64)
+        boundary_tag = np.full(n_surface, 2, dtype=np.int64)
+        boundary_tag[4] = 1
+        topology = TopologyData(
+            n_vertex=12,
+            n_edge=12,
+            n_surface=n_surface,
+            n_cell=n_cell,
+            vertex_to_coord=np.zeros((12, 3), dtype=np.float64),
+            cell_to_surface=cell_to_surface,
+            surface_to_edge=np.zeros((n_surface, 4), dtype=np.int64),
+            edge_to_vertex=np.zeros((12, 2), dtype=np.int64),
+        )
+        gll_1d = gll_quadrature_points(polynomial_order)
+        gll_coords = np.zeros((n_cell, ngll, ngll, ngll, 3), dtype=np.float64)
+        z_ranges = [(0.0, 500.0), (500.0, 950.0)]
+        for cell_index, (z_top, z_bottom) in enumerate(z_ranges):
+            z_span = z_bottom - z_top
+            for i in range(ngll):
+                for j in range(ngll):
+                    for k in range(ngll):
+                        gll_coords[cell_index, i, j, k, 0] = 250.0 * (gll_1d[i] + 1.0)
+                        gll_coords[cell_index, i, j, k, 1] = 250.0 * (gll_1d[j] + 1.0)
+                        gll_coords[cell_index, i, j, k, 2] = z_top + 0.5 * z_span * (
+                            gll_1d[k] + 1.0
+                        )
+
+        is_pml = np.zeros(n_cell, dtype=bool)
+        result = locate_source(
+            topology,
+            np.array([278.0, 278.0, 500.0]),
+            gll_coords,
+            boundary_tag,
+            N=polynomial_order,
+            is_pml=is_pml,
+        )
+        assert result["mode"] == "buried"
+        assert result["n_src_cell"] == 2
+        assert list(result["cell_ids"]) == [0, 1]
+        assert np.allclose(result["zeta"], [1.0, -1.0], atol=1.0e-12)
+        assert float(np.sum(result["weights"])) == pytest.approx(1.0, abs=1.0e-12)
+        assert float(np.sum(result["weights"][0])) == pytest.approx(0.5, abs=1.0e-12)
+        assert float(np.sum(result["weights"][1])) == pytest.approx(0.5, abs=1.0e-12)
+        # Nonzero weights must lie strictly on the shared z=500 m face (k=ngll-1 / k=0).
+        assert np.max(np.abs(result["weights"][0, :, :, :-1])) < 1.0e-12
+        assert np.max(np.abs(result["weights"][1, :, :, 1:])) < 1.0e-12

@@ -29,7 +29,7 @@
 
 ### 非周期回归的两轮对照
 
-1. [默认单精度复测](../results/precision/README.md)覆盖全部 20 例。按算例、求解器和加力方向匹配双精度记录，比较位移、速度和加速度。共享节点应变未纳入本轮对照。
+1. [默认单精度复测](../results/precision/README.md)覆盖全部 20 例。按算例、求解器和加力方向匹配双精度记录，比较位移、速度和加速度。2026 年 12 月 23 日补充三个主算例的共享节点应变与格林函数后处理回归（见[greenfun.csv](../results/precision/greenfun.csv)），Release 与 Debug 的 FP32 相对 FP64 `field/greens_tensor` 相对 L2 差异均 ≤ `8.08×10⁻⁶`。
 1. 材料界面专项仅选取 8 例。[材料界面回归](../results/interface/README.md)沿用原基准的输入、采样坐标、比较时间窗及参考解，覆盖六个分层模型和两个均匀模型。先用独立参考波形计算物理误差，再用原基准检查四个场量的变化。
 
 ## 自动化测试清单
@@ -63,6 +63,7 @@
 | `tests/test_attenuation_injection.py` | Qμ/Qκ 独立拟合、SLS 注入、模量校正与弹性极限 |
 | `tests/test_finite_q_propagation.py` | SLS 解析传递函数、门限与两种 record schema 读取 |
 | `tests/test_sls_memory.py` | 应变驱动记忆变量、稳态、体积/偏量独立性 |
+| `tests/test_restart_trajectory.py` | C-PML 与有限 Q SLS 下 CPU-MPI/CUDA 连续运行与 `--resume` 轨迹差分 |
 | `tests/test_waveform_validation.py` | 解析算例门限和三倍幅值错误回归 |
 | `tests/tools/test_gmsh_to_hdf5.py` | GMSH 拓扑转换、方向、CSR 与 HDF5 |
 | `tests/tools/test_gmsh_to_hdf5_integration.py` | 四单元完整转换和文件往返 |
@@ -92,7 +93,7 @@ GF_RUN_CPP_PREPROCESS_SMOKE=1 .venv/bin/python -m pytest \
 | `tests/test_sls.cpp` | 6 | SLS 常量、索引、系数与无衰减极限 |
 | `tests/test_sls_finite_q.cpp` | 3 | SPECFEM Qμ=20 剪切、Qκ=10 体积与时间步细化 |
 | `tests/test_io.cpp` | 2 | 分区与配置 HDF5 往返 |
-| `tests/test_restart.cpp` | 1 | C-PML 运行态 HDF5 重启往返 |
+| `tests/test_restart.cpp` | 2 | C-PML 与 SLS 衰减运行态 HDF5 往返、`step`/`time_s` 及缺项校验 |
 | `tests/test_record*.cpp` | 3 | Release 紧凑应变、Debug 全域四类动态字段、无压缩与 float32 |
 | `tests/test_assembly.cpp` | 8 | 全局装配、震源 RHS、scatter/gather |
 | `tests/test_exchange.cpp` | 3 | MPI halo、累加与空模式 |

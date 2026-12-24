@@ -5,7 +5,7 @@
 // All I/O paths are frozen relative to CWD:
 //   Input:  config.h5, model.h5 (with shear/bulk SLS relaxation times)
 //   Output: wavefields/{direction}/record_{r}_{step}.h5
-//   Restart: restart/{direction}/restart_{r}.h5 (with --resume)
+//   Restart: wavefields/{direction}/restart_{r}.h5 (with --resume)
 
 #ifndef GF_NO_MPI
 #include <mpi.h>
@@ -29,7 +29,7 @@ void print_usage(const char* prog) {
               << "  All I/O paths are frozen relative to CWD:\n"
               << "    Input:  config.h5, model.h5 (with shear/bulk SLS fields)\n"
               << "    Output: wavefields/{direction}/record_{r}_{step}.h5\n"
-              << "    Restart: restart/{direction}/restart_{r}.h5\n";
+              << "    Restart: wavefields/{direction}/restart_{r}.h5\n";
 }
 
 int main(int argc, char** argv) {

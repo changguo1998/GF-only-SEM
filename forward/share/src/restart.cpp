@@ -121,7 +121,7 @@ RestartWriter::~RestartWriter() {
     }
 }
 
-void RestartWriter::write(int step, gf::Real time_s, const std::vector<gf::Real>& displacement,
+void RestartWriter::write(int step, double time_s, const std::vector<gf::Real>& displacement,
                           const std::vector<gf::Real>& velocity,
                           const std::vector<gf::Real>& acceleration,
                           const std::vector<gf::Real>& pml_damping, const RankData* cpml_part) {

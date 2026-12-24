@@ -40,7 +40,7 @@ partitions/partition_{r}.h5 (local subset per rank: topology + field/element + P
     │   └── Overwrite restart when step % restart_stride == 0 (use_global_dof flag)
     │
     ├── wavefields/{direction}/record_{r}_{step}.h5  (field-only, one per snapshot)
-    └── restart/{direction}/restart_{r}.h5    (latest-only full-volume restart)
+    └── wavefields/{direction}/restart_{r}.h5    (latest-only full-volume restart)
 ```
 
 | `/field/cell/local_cell2global_node` | int64[n_local_cell × NGLL³] — global GLL node IDs (0-based). Written by preprocessor, used by `read_partition_all` for single-rank/GPU merge. Same size as `local_cell2rank_node`. |
@@ -58,7 +58,7 @@ All paths are fixed relative to CWD:
 - Input: `config.h5`, `partitions/partition_{r}.h5`
 - Recording layout: `partitions/partition_{r}.h5:/recording` (preprocess output)
 - Strain output: `wavefields/{direction}/record_{r}_{step}.h5`
-- Restart output: `restart/{direction}/restart_{r}.h5`
+- Restart output: `wavefields/{direction}/restart_{r}.h5`
 
 | Arg | Description |
 |-----|-------------|
@@ -403,7 +403,7 @@ wavefields/{direction}/record_{r}_{step}.h5
 Restart is separate and latest-only. Format depends on `use_global_dof`:
 
 ```
-restart/{direction}/restart_{r}.h5
+wavefields/{direction}/restart_{r}.h5
 ├── attrs:
 │   ├── rank                    : int32
 │   ├── source_direction        : string

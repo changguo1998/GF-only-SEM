@@ -302,6 +302,16 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _resolve_pyfk_source_xyz(
+    sem_source_xyz_m: npt.NDArray[np.float64], source_depth_m: float | None
+) -> npt.NDArray[np.float64]:
+    """Copy the SEM source coordinates, honoring an explicit depth override."""
+    pyfk_source_xyz = np.asarray(sem_source_xyz_m, dtype=np.float64).copy()
+    if source_depth_m is not None:
+        pyfk_source_xyz[2] = float(source_depth_m)
+    return pyfk_source_xyz
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -316,9 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     time, output_dt_s, source_values = _read_time_and_stf(library_root.parent)
 
     # Place the PyFK source at the matched SEM source location (depth override optional).
-    pyfk_source_xyz = sem_source_xyz_m.copy()
-    if args.source_depth_m is not None:
-        pyfk_source_xyz[2] = max(pyfk_source_xyz[2], args.source_depth_m)
+    pyfk_source_xyz = _resolve_pyfk_source_xyz(sem_source_xyz_m, args.source_depth_m)
 
     # Convention: --source = observation point (PyFK receiver),
     #             SEM source = PyFK source (force location).

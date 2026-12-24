@@ -41,9 +41,11 @@ bool verify_dataset(hid_t file, const char* path) {
 
 int main(int argc, char** argv) {
     std::filesystem::path output_directory = argc > 1 ? argv[1] : "greenfun";
-    const char* dataset_paths[] = {"field/greens_tensor", "field/displacement_tensor",
-                                   "field/velocity_tensor", "field/acceleration_tensor"};
+    const char* required_paths[] = {"field/greens_tensor"};
+    const char* debug_paths[] = {"field/displacement_tensor", "field/velocity_tensor",
+                                 "field/acceleration_tensor"};
     int tile_count = 0;
+    int debug_checked_count = 0;
     for (const auto& entry : std::filesystem::directory_iterator(output_directory)) {
         if (!entry.is_regular_file() || entry.path().filename().string().rfind("tile_", 0) != 0)
             continue;
@@ -52,12 +54,23 @@ int main(int argc, char** argv) {
             std::cerr << "Failed to open " << entry.path() << '\n';
             return 1;
         }
-        for (const char* dataset_path : dataset_paths) {
+        for (const char* dataset_path : required_paths) {
             if (!verify_dataset(file, dataset_path)) {
                 std::cerr << entry.path() << ':' << dataset_path
                           << " is missing, non-finite, or entirely zero\n";
                 H5Fclose(file);
                 return 1;
+            }
+        }
+        for (const char* dataset_path : debug_paths) {
+            if (H5Lexists(file, dataset_path, H5P_DEFAULT) > 0) {
+                if (!verify_dataset(file, dataset_path)) {
+                    std::cerr << entry.path() << ':' << dataset_path
+                              << " is non-finite or entirely zero\n";
+                    H5Fclose(file);
+                    return 1;
+                }
+                ++debug_checked_count;
             }
         }
         H5Fclose(file);
@@ -67,6 +80,8 @@ int main(int argc, char** argv) {
         std::cerr << "Expected 16 tiles, got " << tile_count << '\n';
         return 1;
     }
-    std::cout << "Verified 16 tiles: all tensor fields are finite and nonzero\n";
+    std::cout << "Verified 16 tiles: field/greens_tensor finite and nonzero"
+              << (debug_checked_count > 0 ? " (plus Debug dynamic tensors)" : " (Release schema)")
+              << '\n';
     return 0;
 }

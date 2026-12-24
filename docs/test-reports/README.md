@@ -17,31 +17,30 @@
 40³ 全空间回波前远场的拟合相对 L2 为 1.46%。该结果只覆盖选定的时间窗，
 不能代替网格收敛、边界反射或有限 Q 传播的专项验证。
 
-**工程可靠性**。已验证指定模型的编译模式和并行后处理。全空间后端一致性待复测。
-断点续算尚缺连续运行与恢复运行的波场对照。性能记录用于估算资源需求。
+**工程可靠性**。已验证指定模型的编译模式、并行后处理、单卡 CUDA 与 CPU-MPI 跨后端一致性（弹性及黏弹性 SLS），以及含 C-PML 与 SLS 衰减的连续与恢复运行轨迹差分。多卡 `MPI+CUDA` halo 交换仍需 ≥2 GPU 环境验证。性能记录用于估算资源需求。
 
 ## 从问题查找证据
 
 | 编号 | 类别 | 报告 | 状态 | 结论与适用范围 |
 | ---: | --- | --- | --- | --- |
-| 1 | 基础实现 | [自动化回归](01-foundation/automated-tests.md) | 通过 | Python 268 项通过，1 项按配置跳过。CTest 69 项通过 |
+| 1 | 基础实现 | [自动化回归](01-foundation/automated-tests.md) | 通过 | Python 新增 `test_restart_trajectory.py` 与界面点源测试，CTest 新增 SLS restart 用例；发布前显式启用 `GF_RUN_CPP_PREPROCESS_SMOKE=1` |
 | 2 | 基础实现 | [C++ 预处理](01-foundation/preprocessing.md) | 通过 | 地表源定位正确，三方向输出可供后处理读取 |
 | 3 | 基础实现 | [波场记录](01-foundation/record-schema.md) | 通过 | Debug 四类场覆盖全部本地单元，Release 保存浅层应变 |
 | 4 | 弹性波 | [全空间与 Stokes 解](02-elastic/fullspace.md) | 通过 | 20³ 验证参考时间精度，40³ 通过同批波形对照定位旧参考解误差 |
 | 5 | 弹性波 | [均匀半空间与 Lamb 解](02-elastic/halfspace.md) | 通过 | 10 个地表点的主波平均相关系数为 0.9999 |
-| 6 | 弹性波 | [层状介质与 PyFK](02-elastic/layered.md) | 通过 | 三种源深的主波通过，晚期波形偏差较大 |
+| 6 | 弹性波 | [层状介质与 PyFK](02-elastic/layered.md) | 通过 | 含 278/100/0 m 及精确 500 m 界面点源主波通过，晚期波形偏差较大 |
 | 7 | 黏弹性 | [SLS 本构与传播](03-viscoelastic/attenuation.md) | 分项验证 | 弹性极限和横波三频点频谱比达标，[全波形误差](../../results/sls/README.md)仅作测量 |
 | 8 | 数值精度 | [网格与扩域](04-numerics/grid-convergence.md) | 仅作测量 | 原五网格末级误差略增，固定测点对照从 0.10015% 降至 0.05490% |
 | 9 | 稳定性 | [C-PML](04-numerics/cpml.md) | 通过 | 限制时间步后无发散，均匀介质[紧凑域对照](../../results/boundary/README.md)中吸收层从 3 增至 10 千米，最大相对扩域 L2 从 0.445% 降至 0.0273% |
 | 10 | 大型模型 | [均匀半空间](05-large-domain/halfspace.md) | 仅作测量 | 统一比较前 7.3 秒，水平间距从 1000 米减至 500 米，最大误差从 1.567% 降至 0.268% |
 | 11 | 大型模型 | [层状半空间](05-large-domain/layered.md) | 仅作测量 | 100 米深垂直点力的五点对照中，加密后 7.3～10 秒仍缺记录 |
-| 12 | 一致性 | [后端与编译模式](06-consistency/backend.md) | 待复测 | 全空间后端对照待更新，半空间两种构建的共同输出逐位一致 |
+| 12 | 一致性 | [后端与编译模式](06-consistency/backend.md) | 通过 | `fullspace-cubic` 18³（FP32/FP64）与 `finite-q-propagation`（SLS）跨后端均达标；多卡 MPI+CUDA 待 ≥2 GPU 验证 |
 | 13 | 一致性 | [串行与并行后处理](06-consistency/postprocess.md) | 通过 | 逐项核对分块数据和属性，验证读取重用 |
-| 14 | 工程能力 | [断点续算](07-engineering/restart.md) | 部分通过 | 状态往返和缺项校验通过，恢复后的完整轨迹未核验 |
+| 14 | 工程能力 | [断点续算](07-engineering/restart.md) | 通过 | 修复 FP32 `time_s` 与全局 DOF `pml_damping`；CPU-MPI 逐位一致，CUDA 达 `~1e-7`（FP32）/ `~1e-16`（FP64） |
 | 15 | 工程能力 | [耗时与容量](07-engineering/performance.md) | 仅作测量 | 实测 40³ 可完成，存储与后处理内存须单独估算 |
 | 16 | 数值精度 | [周期平面波](../../results/periodic/README.md) | 已测量 | 均匀弹性介质中 P、S 波位移均呈二阶时间收敛，双精度下[分离时间误差后](../../results/refinement/README.md)空间误差逐级下降，观测阶有波动 |
 | 17 | 弹性波 | [五项复核](../../results/elastic/README.md) | 仅作测量 | 分层吸收层加厚后与扩大域的差异下降，密度跳变界面的 P、S 波正入射系数接近理论值 |
-| 18 | 数值精度 | [单、双精度对照](../../results/precision/README.md) | 仅作测量 | 非周期三分量波形及专项指标已对照，未比较共享节点应变 |
+| 18 | 数值精度 | [单、双精度对照](../../results/precision/README.md) | 仅作测量 | 已补齐三主算例 `greens_tensor` 后处理回归（≤ `8.08e-6`）与同版本 `sls_transfer` 对照 |
 
 ## 如何解读
 

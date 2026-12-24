@@ -117,7 +117,7 @@ GMSH .msh → converter → model.h5 (topology only)
 | config.h5 | preprocessor | forward, postprocess | Simulation params, cadence, record depth, tile size, domain, source, STF, weights. No direction. |
 | wavefields/{direction}/record\_{r}\_{step}.h5 | forward | postprocess | Element-local GLL fields plus source-partition range; one step per file |
 | wavefields/tile_indexes/tile_index_x{i}\_y{j}.h5 | postprocess index stage | postprocess workers | One compact record-point→tile-node/mass lookup per output tile |
-| restart/{direction}/restart\_{r}.h5 | forward | forward (`--resume`) | Latest full-volume restart: u, v, a, C-PML memory, step/time |
+| wavefields/{direction}/restart\_{r}.h5 | forward | forward (`--resume`) | Latest full-volume restart: u, v, a, C-PML memory, step/time |
 | model_auxiliary.h5 | preprocessor (optional) | validation | CSR adjacency relations |
 | greenfun/tile_x{i}\_y{j}.h5 | postprocess | user | Projected GLL-node strain Green tensors and interpolation maps, x/y tiled |
 
@@ -228,7 +228,7 @@ wavefields/tile_indexes/tile_index_x{i}_y{j}.h5
 ├── gll_node_coords            : float64[n_tile_nodes, 3]
 └── cell_gll_node_index        : int32[n_tile_cells, NGLL³]
 
-restart/{direction}/restart_{r}.h5
+wavefields/{direction}/restart_{r}.h5
 ├── attrs: rank, source_direction, step, time_s, ngll
 ├── displacement      : float64[n_cell_local, NGLL, NGLL, NGLL, 3]
 ├── velocity          : float64[n_cell_local, NGLL, NGLL, NGLL, 3]

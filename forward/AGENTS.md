@@ -109,7 +109,7 @@ Frozen paths from CWD:
 
 - input: `config.h5`, `partitions/partition_{r}.h5`
 - dynamic fields: `wavefields/{direction}/record_{r}_{step}.h5` (one file per snapshot)
-- restart: `restart/{direction}/restart_{r}.h5`
+- restart: `wavefields/{direction}/restart_{r}.h5`
 
 Caller creates directories.
 
@@ -170,7 +170,7 @@ and strain/displacement/velocity/acceleration shaped
 
 ## Restart Schema
 
-`restart/{direction}/restart_{r}.h5` is overwritten in place. It stores exact-resume state:
+`wavefields/{direction}/restart_{r}.h5` is overwritten in place. It stores exact-resume state:
 
 - `displacement`, `velocity`, `acceleration`: full local GLL volume
 - all active C-PML memory variables

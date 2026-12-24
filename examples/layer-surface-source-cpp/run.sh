@@ -20,9 +20,22 @@ MEMLIMIT="${PROJECT_ROOT}/scripts/with_mem_limit.sh"
 export PATH="${PROJECT_ROOT}/bin:${PATH}"
 mkdir -p "${BUILD_DIR}"
 
+compile_hdf5_tool() {
+    local source_file="$1"
+    local output_file="$2"
+    if command -v mpicxx >/dev/null 2>&1; then
+        local hdf5_flags
+        hdf5_flags=$(h5c++ -show 2>/dev/null | sed 's/^[^ ]* //; s/-show //')
+        # shellcheck disable=SC2086
+        mpicxx -std=c++17 -O2 "${source_file}" -o "${output_file}" ${hdf5_flags}
+    else
+        h5c++ -std=c++17 -O2 "${source_file}" -o "${output_file}"
+    fi
+}
+
 echo "=== Build pure C++ mesh generator ==="
-h5c++ -std=c++17 -O2 "${CASE_DIR}/mesh_gen.cpp" -o "${BUILD_DIR}/mesh_gen"
-h5c++ -std=c++17 -O2 "${CASE_DIR}/verify_output.cpp" -o "${BUILD_DIR}/verify_output"
+compile_hdf5_tool "${CASE_DIR}/mesh_gen.cpp" "${BUILD_DIR}/mesh_gen"
+compile_hdf5_tool "${CASE_DIR}/verify_output.cpp" "${BUILD_DIR}/verify_output"
 
 echo "=== Build case-specific C++ preprocessor ==="
 MAIN_CMAKE_CACHE="${PROJECT_ROOT}/build/CMakeCache.txt"
