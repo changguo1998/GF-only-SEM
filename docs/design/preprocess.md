@@ -580,6 +580,12 @@ Preprocessor does not configure receivers. It builds a shallow GLL recording map
 
 Material is at GLL nodes per element via config.py functions. Forward solver reads them directly — no interpolation at runtime.
 
+### 材料间断面
+
+1. **单侧赋参**。当前流程依靠单元内侧探针判断界面物性，没有显式的单元材料标签。探针无法确定单侧值时，保留原采样值并记录 `unresolved`。强梯度或薄层模型需检查这些位置。
+1. **界面几何**。八节点三线性六面体可以表示对齐的平面界面，对一般曲面只能分片近似。若间断面穿过单元内部，仅调整边界采样无法恢复单元内的跳变。
+1. **流固耦合**。弹性核跳过 `mu <= 0` 的采样点。仅设置 `v_s = 0` 无法模拟流体压力传播和流固耦合。
+
 ## 性能调试输出
 
 开发测试时设置 `GF_PRE_PROFILE=1`，预处理结束后会输出机器可解析的阶段计时：

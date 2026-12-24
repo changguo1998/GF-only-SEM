@@ -1,5 +1,7 @@
 # gf-calculation
 
+**项目状态（2026 年 12 月 24 日）**。暂停格林函数专用功能开发，保留当前离线流程和[测试基准](docs/test-reports/README.md)。待通用正演流程通过独立参考解验证后，再按[项目分工设想](docs/design/project-direction.md)恢复开发。
+
 3D elastic/viscoelastic SEM wave-equation solver + strain Green's function extraction.
 
 Python pre-processing, C++17 postprocess + MPI compute, HDF5 I/O, METIS partitioning.

@@ -145,6 +145,10 @@ used by default; they add cost or alter the Green function's spatial spectrum wi
 accuracy benefit. The bottom face of the recording region has incomplete element support, so
 production configurations should record at least one cell deeper than the maximum query depth.
 
+**材料间断面**。集总质量投影只合并同一位置的应变值。在光滑介质中，这能协调相邻单元独立求导产生的差异。对完全黏结的固体界面，位移和面力连续，应变却可能不连续。例如水平界面两侧的剪切模量不同时，相同的非零切向面力对应不同的剪切应变。
+
+当前投影将两侧应变合为一个值，可能影响相邻单元内的插值。若要支持突变模型，需对比保留单侧应变与现有投影生成的格林函数。现有[界面正演验证](../../results/elastic/README.md)未覆盖这一步。
+
 ## Green's Tensor Assembly
 
 Three direction merges produce `fx_subset`, `fy_subset`, `fz_subset` (each `[nt, n_recorded, 6]`).
